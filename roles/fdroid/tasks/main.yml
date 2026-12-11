@@ -1,0 +1,121 @@
+- name: Install fdroidserver
+  ansible.builtin.apt:
+    name: "{{ fdroid.packages }}"
+    update_cache: true
+    cache_valid_time: 3600
+  tags: [fdroid]
+
+# Reason: admin owns the repo so CI jobs running as admin can publish to it
+- name: Create the repo dirs
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: admin
+    group: admin
+    mode: "0755"
+  loop: ["{{ fdroid.dir }}", "{{ fdroid.dir }}/repo", "{{ fdroid.dir }}/rejected"]
+  tags: [fdroid]
+
+- name: Copy the signing key phones already trust
+  ansible.builtin.copy:
+    src: "{{ fdroid.old_dir }}/keystore.p12"
+    dest: "{{ fdroid.dir }}/keystore.p12"
+    remote_src: true
+    force: false
+    owner: admin
+    group: admin
+    mode: "0600"
+  notify: Rebuild the F-Droid index
+  tags: [fdroid]
+
+- name: Write the repo config
+  ansible.builtin.template:
+    src: config.yml.j2
+    dest: "{{ fdroid.dir }}/config.yml"
+    owner: admin
+    group: admin
+    mode: "0600"
+  notify: Rebuild the F-Droid index
+  tags: [fdroid]
+
+# Reason: CI runs as gitlab-runner; setgid admin lets the publish service (admin) take the APKs it drops
+- name: Create the inbox CI drops APKs into
+  ansible.builtin.file:
+    path: "{{ fdroid.dir }}/inbox"
+    state: directory
+    owner: gitlab-runner
+    group: admin
+    mode: "2775"
+  tags: [fdroid]
+
+- name: Write the signing passwords for the publish service
+  ansible.builtin.copy:
+    content: |
+      FDROID_KEYSTORE_PASS={{ lookup('env', 'FDROID_KEYSTORE_PASS') }}
+      FDROID_KEY_PASS={{ lookup('env', 'FDROID_KEY_PASS') }}
+    dest: /etc/fdroid.env
+    owner: root
+    mode: "0600"
+  no_log: true
+  notify: Rebuild the F-Droid index
+  tags: [fdroid]
+
+- name: Write the publish script
+  ansible.builtin.template:
+    src: publish.sh.j2
+    dest: "{{ fdroid.dir }}/publish.sh"
+    owner: root
+    mode: "0755"
+  tags: [fdroid]
+
+- name: Write the publish units
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: /etc/systemd/system/{{ item }}
+    mode: "0644"
+  loop: [fdroid-publish.service, fdroid-publish.path]
+  register: fdroid_units
+  tags: [fdroid]
+
+- name: Watch the inbox
+  ansible.builtin.systemd_service:
+    name: fdroid-publish.path
+    state: started
+    enabled: true
+    daemon_reload: "{{ fdroid_units.changed }}"
+  tags: [fdroid]
+
+# Reason: the product's Caddy owns :443 on this host and imports every file in sites/, so platform only drops its site there
+- name: Find the product's Caddy sites dir
+  ansible.builtin.stat:
+    path: /etc/caddy/sites
+  register: caddy_sites
+  tags: [fdroid]
+
+- name: The product's Caddy is installed
+  ansible.builtin.assert:
+    that: caddy_sites.stat.isdir | default(false)
+    fail_msg: /etc/caddy/sites is missing. Run playbooks on this host first; platform serves through its Caddy.
+    quiet: true
+  tags: [fdroid]
+
+- name: Serve the repo through Caddy
+  ansible.builtin.template:
+    src: fdroid.caddy.j2
+    dest: /etc/caddy/sites/fdroid.caddy
+    mode: "0644"
+  notify: Reload caddy
+  tags: [fdroid]
+
+- name: Validate the Caddyfile
+  ansible.builtin.command: caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+  changed_when: false
+  tags: [fdroid]
+
+- name: Build the index before checking it
+  ansible.builtin.meta: flush_handlers
+  tags: [fdroid]
+
+- name: Check the F-Droid repo
+  ansible.builtin.import_tasks: verify.yml
+  tags: [fdroid]

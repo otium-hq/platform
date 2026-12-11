@@ -1,0 +1,17 @@
+#!/bin/sh
+# Managed by platform/roles/fdroid. Moves APKs dropped by CI into the repo and re-signs the index.
+set -eu
+cd {{ fdroid.dir }}
+new=""
+for apk in inbox/*.apk; do
+  [ -e "$apk" ] || continue
+  mv "$apk" repo/
+  new="$new repo/$(basename "$apk")"
+done
+fdroid update --create-metadata && exit 0
+# Reason: one APK fdroidserver can't read would otherwise block every later publish,
+# so the new arrivals are set aside, the repo is re-signed without them, and the run still fails
+mkdir -p rejected
+for apk in $new; do mv "$apk" rejected/; done
+fdroid update --create-metadata
+exit 1

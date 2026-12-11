@@ -21,4 +21,6 @@
   become: true
   vars_files:
     - cfg.yml
-  roles: []
+  roles:
+    - build_host
+    - fdroid

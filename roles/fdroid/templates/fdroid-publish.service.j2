@@ -1,0 +1,10 @@
+# Managed by platform/roles/fdroid.
+[Unit]
+Description=Publish APKs from the F-Droid inbox
+
+[Service]
+Type=oneshot
+User=admin
+# Reason: root-only file, so the signing passwords never sit in the repo dir or reach CI
+EnvironmentFile=/etc/fdroid.env
+ExecStart={{ fdroid.dir }}/publish.sh

@@ -1,0 +1,56 @@
+# The repo answers over HTTPS under its own name, signed with the owner's key, and exposes nothing but repo/.
+- name: The repo index names itself and its address
+  ansible.builtin.uri:
+    url: "https://{{ fdroid.host }}/repo/index-v2.json"
+    return_content: true
+  register: fdroid_index
+  # Reason: a new site's first request waits for Caddy to fetch its certificate
+  until: fdroid_index.status == 200
+  retries: 12
+  delay: 5
+  failed_when: >-
+    fdroid_index.json.repo.name['en-US'] != fdroid.name
+    or fdroid_index.json.repo.address != 'https://' ~ fdroid.host ~ '/repo'
+  delegate_to: localhost
+  become: false
+
+- name: Fetch the signed entry point
+  ansible.builtin.get_url:
+    url: "https://{{ fdroid.host }}/repo/entry.jar"
+    dest: /tmp/fdroid-entry.jar
+    mode: "0644"
+    force: true
+  changed_when: false
+
+- name: Read who signed the served index
+  ansible.builtin.command: keytool -printcert -jarfile /tmp/fdroid-entry.jar
+  register: served_signer
+  changed_when: false
+
+- name: Read the repo key's certificate
+  ansible.builtin.command: >-
+    keytool -list -v -keystore {{ fdroid.dir }}/keystore.p12 -alias {{ fdroid.key_alias }}
+    -storepass:env FDROID_KEYSTORE_PASS
+  environment:
+    FDROID_KEYSTORE_PASS: "{{ lookup('env', 'FDROID_KEYSTORE_PASS') }}"
+  register: repo_key
+  changed_when: false
+
+- name: The served index is signed with the repo key
+  ansible.builtin.assert:
+    that: fingerprint in served_signer.stdout
+    quiet: true
+  vars:
+    fingerprint: "{{ repo_key.stdout | regex_search('SHA256: ([0-9A-F:]+)', '\\1') | first }}"
+
+# Reason: the config and keystore sit beside repo/, so only repo/ may be served
+- name: The key and config aren't served
+  ansible.builtin.uri:
+    url: "https://{{ fdroid.host }}/{{ item }}"
+    status_code: 404
+  loop: [config.yml, keystore.p12, repo/../keystore.p12]
+  delegate_to: localhost
+  become: false
+
+- name: CI can publish through the inbox
+  ansible.builtin.import_tasks: publish-check.yml

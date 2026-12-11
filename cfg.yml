@@ -1,2 +1,13 @@
 # Pinned versions and settings for every role. Secrets come from the environment (see template-secrets.env).
-{}
+swap: { file: /swapfile, size_gb: 32, swappiness: 10 }   # headroom for the ROM build; low swappiness keeps services in RAM
+fdroid:                             # OTIUM's own apps; FOSS apps come from f-droid.org
+  dir: /srv/fdroid
+  # Reason: older androguard can't parse current AAPT2 resources ("res1 must be zero")
+  packages: [fdroidserver=2.4.2-1, androguard=3.4.0~a1-17]
+  name: OTIUM
+  host: fdroid.otium.run             # product domain
+  key_alias: arketyped              # the signing key phones already trust (FDROID_* secrets)
+  # Reason: the template projects keep publishing to this old repo, so OTIUM only copies its key
+  old_dir: /home/admin/fdroid
+  # Reason: an 8.6 KB app from f-droid.org that the check publishes through the inbox, then removes
+  check_apk: { id: org.vi_server.red_screen, file: org.vi_server.red_screen_2.apk, sha256: 5d1131f6c1b93c6bee9731d1b08d60b82e1162e809c2a8595981660a64a0cbbd }
