@@ -5,6 +5,7 @@ fdroid:                             # OTIUM's own apps; FOSS apps come from f-dr
   # Reason: older androguard can't parse current AAPT2 resources ("res1 must be zero")
   packages: [fdroidserver=2.4.2-1, androguard=3.4.0~a1-17]
   name: OTIUM
+  description: OTIUM's apps and patched builds, signed by OTIUM.
   host: fdroid.otium.run             # product domain
   key_alias: arketyped              # the signing key phones already trust (FDROID_* secrets)
   # Reason: the template projects keep publishing to this old repo, so OTIUM only copies its key

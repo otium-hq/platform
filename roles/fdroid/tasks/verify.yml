@@ -1,5 +1,5 @@
 # The repo answers over HTTPS under its own name, signed with the owner's key, and exposes nothing but repo/.
-- name: The repo index names itself and its address
+- name: The repo index names itself, says what it serves, and gives its address
   ansible.builtin.uri:
     url: "https://{{ fdroid.host }}/repo/index-v2.json"
     return_content: true
@@ -10,6 +10,7 @@
   delay: 5
   failed_when: >-
     fdroid_index.json.repo.name['en-US'] != fdroid.name
+    or fdroid_index.json.repo.description['en-US'] != fdroid.description
     or fdroid_index.json.repo.address != 'https://' ~ fdroid.host ~ '/repo'
   delegate_to: localhost
   become: false
