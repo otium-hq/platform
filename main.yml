@@ -1,0 +1,24 @@
+# Reason: lookup('env') returns '' for an unset var, so a missing secret would deploy as a blank password.
+# Checking every name up front stops the run before anything changes; the check itself runs on the controller.
+- name: Preflight
+  hosts: all
+  gather_facts: false
+  any_errors_fatal: true
+  tasks:
+    - name: Every secret in template-secrets.env is set
+      ansible.builtin.assert:
+        that: missing | length == 0
+        fail_msg: "Unset or empty: {{ missing | join(', ') }}. Export them in ~/.zshrc (names in template-secrets.env)."
+        quiet: true
+      vars:
+        names: "{{ lookup('file', 'template-secrets.env').splitlines() | select('match', '^[A-Z0-9_]+=') | map('regex_replace', '=.*$', '') }}"
+        missing: "{{ names | zip(query('env', *names)) | rejectattr('1') | map(attribute='0') }}"
+      run_once: true
+      tags: [always]
+
+- name: Build host
+  hosts: build_host
+  become: true
+  vars_files:
+    - cfg.yml
+  roles: []
