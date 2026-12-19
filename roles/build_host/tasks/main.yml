@@ -1,0 +1,58 @@
+# Reason: fallocate is safe for swap on ext4, and creates keeps a rerun from touching a live swapfile
+- name: Create the swapfile
+  ansible.builtin.command: fallocate -l {{ swap.size_gb }}G {{ swap.file }}
+  args: { creates: "{{ swap.file }}" }
+  register: swap_created
+  tags: [build_host]
+
+- name: Only root may read the swapfile
+  ansible.builtin.file:
+    path: "{{ swap.file }}"
+    mode: "0600"
+  tags: [build_host]
+
+- name: Format the new swapfile
+  ansible.builtin.command: mkswap {{ swap.file }}
+  when: swap_created.changed
+  tags: [build_host]
+
+- name: Turn swap on at boot
+  ansible.posix.mount:
+    path: none
+    src: "{{ swap.file }}"
+    fstype: swap
+    opts: sw
+    state: present
+  tags: [build_host]
+
+- name: Find active swap
+  ansible.builtin.command: swapon --show=NAME --noheadings --raw
+  register: swap_active
+  changed_when: false
+  check_mode: false
+  tags: [build_host]
+
+- name: Turn swap on now
+  ansible.builtin.command: swapon {{ swap.file }}
+  when: swap.file not in swap_active.stdout_lines
+  tags: [build_host]
+
+- name: Services prefer RAM over swap
+  ansible.posix.sysctl:
+    name: vm.swappiness
+    value: "{{ swap.swappiness }}"
+    sysctl_file: /etc/sysctl.d/99-swap.conf
+  tags: [build_host]
+
+- name: The swapfile is on and services prefer RAM
+  ansible.builtin.shell: |
+    swapon --show=NAME,SIZE --noheadings --raw
+    cat /proc/sys/vm/swappiness
+  register: swap_state
+  changed_when: false
+  check_mode: false
+  # Reason: human units round off the one-page swap header, so 32 GiB reads as 32G
+  failed_when: >-
+    (swap.file ~ ' ' ~ swap.size_gb ~ 'G') not in swap_state.stdout_lines
+    or swap_state.stdout_lines[-1] | int != swap.swappiness
+  tags: [build_host]

@@ -1,0 +1,9 @@
+# Managed by platform/roles/fdroid.
+[Unit]
+Description=Watch the F-Droid inbox for APKs
+
+[Path]
+PathExistsGlob={{ fdroid.dir }}/inbox/*.apk
+
+[Install]
+WantedBy=multi-user.target

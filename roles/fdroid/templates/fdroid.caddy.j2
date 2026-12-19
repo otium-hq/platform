@@ -1,0 +1,9 @@
+# Managed by platform/roles/fdroid.
+{{ fdroid.host }} {
+    # Reason: the key and config live beside repo/, so nothing else is served
+    handle /repo/* {
+        root * {{ fdroid.dir }}
+        file_server
+    }
+    respond 404
+}
