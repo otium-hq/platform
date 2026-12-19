@@ -1,5 +1,7 @@
 # Platform
 
+![](https://img.shields.io/gitlab/pipeline-status/otium-hq/platform?branch=main&logo=gitlab)
+
 Ansible playbooks for what OTIUM runs once to build and deliver the product: the F-Droid repo and the ROM build host. The product that every home deploys is [iso](https://gitlab.com/otium-hq/iso).
 
 ## Run
