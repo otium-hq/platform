@@ -2,7 +2,7 @@
 
 ![](https://img.shields.io/gitlab/pipeline-status/otium-hq/platform?branch=main&logo=gitlab)
 
-> What OTIUM runs to build and deliver the product: the CI runner, the F-Droid repo, the update server, and the order station that flashes and pairs each home's devices. The product every home runs is [homecloud](https://gitlab.com/otium-hq/homecloud).
+> What OTIUM runs to build and deliver the product: the CI runner, the F-Droid repo, the update server, the order station that flashes and pairs each home's devices, and the nightly end-to-end run of a test home (`e2e/`). The product every home runs is [homecloud](https://gitlab.com/otium-hq/homecloud).
 
 ## Diagrams
 
