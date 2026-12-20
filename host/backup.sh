@@ -18,7 +18,9 @@ etc/ssh/ssh_host_ecdsa_key.pub
 var/lib/tailscale
 srv/fdroid/keystore.p12
 home/admin/fdroid/keystore.p12
-etc/fdroid.env"
+etc/fdroid.env
+etc/environment
+opt/arcnode/arcnode-ems-release.keystore"
 
 dest=$1
 umask 077

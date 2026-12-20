@@ -32,4 +32,10 @@ for runner in tomllib.loads(config.read_text())["runners"]:
 config.unlink()
 EOF
 
+# Reason: NixOS writes its own /etc/environment; Debian's held arcnode's release-key values (and other projects'
+# secrets, which stay in the archive only)
+grep '^ANDROID_RELEASE_' "$extra/etc/environment" > "$extra/etc/arcnode-release.env"
+[ "$(wc -l < "$extra/etc/arcnode-release.env")" -eq 4 ] || { echo "FAIL: want 4 ANDROID_RELEASE_ values"; exit 1; }
+rm "$extra/etc/environment"
+
 echo "OK: $extra is ready for nixos-anywhere --extra-files"
