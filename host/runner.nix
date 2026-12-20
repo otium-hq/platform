@@ -1,5 +1,5 @@
-# The tower's GitLab runners: shell executors as on Debian, with the toolset today's jobs expect. Each runner's
-# glrt- token is in /etc/gitlab-runner/<name>.env (restore.sh); its tags and settings live on GitLab.
+# The tower's GitLab runners: shell executors with the toolset the repos' jobs call (toolset.nix). Each
+# runner's glrt- token is in /etc/gitlab-runner/<name>.env; its tags and settings live on GitLab.
 { lib, pkgs, ... }:
 let
   cfg = import ./cfg.nix;
@@ -17,7 +17,7 @@ in
   systemd.services.gitlab-runner = {
     environment = toolset.env;
     # Reason: rom's pipeline keeps multi-GB state in /srv/rom between jobs, and its boot test needs /dev/kvm;
-    # a fixed user (as on Debian) keeps that state's ownership stable, where DynamicUser would not
+    # a fixed user keeps that state's ownership stable, where DynamicUser would not
     serviceConfig = { DynamicUser = lib.mkForce false; User = "gitlab-runner"; Group = "gitlab-runner"; };
   };
   users.users.gitlab-runner = {

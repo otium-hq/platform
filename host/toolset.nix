@@ -1,5 +1,5 @@
-# What OTIUM's CI jobs call on the tower's shell runner, as Debian had it: uv (which downloads the pinned
-# Pythons), node, JDK 21 and the Android SDK for the app repos, ansible for platform's own check, docker.
+# What OTIUM's CI jobs call on the tower's shell runner: uv (which downloads each repo's pinned Python),
+# node, JDK 21 and the Android SDK for the app repos, ansible for platform's own check, docker.
 pkgs:
 let
   android = pkgs.androidenv.composeAndroidPackages {

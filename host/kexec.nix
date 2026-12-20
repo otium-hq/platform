@@ -1,5 +1,5 @@
 # The installer the tower kexecs into to be reinstalled: nixos-images' kexec installer plus Hoppy's wg0,
-# so SSH on the public address survives the switch. Its run script carries wg0's key over from the old system.
+# so SSH on the public address survives the switch. Its run script carries wg0's key over from the running system.
 { lib, pkgs, config, nixos-images, ... }:
 let
   cfg = import ./cfg.nix;

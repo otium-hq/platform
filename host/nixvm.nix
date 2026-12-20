@@ -1,6 +1,6 @@
-# nixvm: the NixOS build box that runs as a VM on the tower until the tower itself is wiped and runs NixOS
-# (otium ADR §13). Started by ~/nixvm/start.sh on the tower; SSH on the tower's 127.0.0.1:2222. It carries the
-# runner toolset, so each repo's CI can be proven here before the wipe.
+# nixvm: the NixOS build box for a tower that doesn't run NixOS itself, as a VM on it (otium ADR §13).
+# Started by ~/nixvm/start.sh on the tower; SSH on the tower's 127.0.0.1:2222. It carries the runner
+# toolset, so each repo's CI is proven on NixOS before the tower switches to it.
 { modulesPath, pkgs, ... }:
 let
   toolset = import ./toolset.nix pkgs;

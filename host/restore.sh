@@ -12,7 +12,7 @@ umask 077
 mkdir -p "$extra"
 tar -C "$extra" -xzf "$archive"
 
-# Reason: the live key sits inline in wg-quick's wg0.conf (the old privatekey file holds a different key);
+# Reason: Debian's wg-quick keeps the key inline in wg0.conf (its privatekey file holds an unused one);
 # host/ declares wg0 in Nix and reads only the key, from wg0.key
 wg="$extra/etc/wireguard"
 sed -n 's/^PrivateKey *= *//p' "$wg/wg0.conf" > "$wg/wg0.key"

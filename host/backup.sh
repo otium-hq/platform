@@ -1,7 +1,7 @@
 #!/bin/sh
 # Pulls what must survive the tower's wipe onto this machine, as two archives. Never prints secrets.
 #   tower-<ts>.tar.gz: what the new tower restores (restore.sh). SSH host keys, Tailscale and runner tokens
-#     are made fresh at the wipe instead.
+#     aren't kept: the new tower makes its own.
 #   work-<ts>.tar.gz: work that exists only on the tower, kept on this machine; nothing restores it.
 # Usage: host/backup.sh <dest dir>   (restore: host/readme.md, "Wipe and reinstall")
 set -eu

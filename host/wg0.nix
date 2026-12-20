@@ -1,5 +1,5 @@
-# Hoppy's WireGuard tunnel: the tower's public IPv4 (otium ADR §15). As wg-quick did on Debian, all traffic
-# leaves through the relay; wg-quick's fwmark rule keeps the tunnel's own packets on the LAN route.
+# Hoppy's WireGuard tunnel: the tower's public IPv4 (otium ADR §15). All traffic leaves through the relay;
+# wg-quick's fwmark rule keeps the tunnel's own packets on the LAN route.
 let
   cfg = import ./cfg.nix;
 in
