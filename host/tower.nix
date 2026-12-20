@@ -1,0 +1,86 @@
+# The tower's own NixOS, under the product: SSH on its port by key only, Hoppy's wg0, Tailscale onto the house
+# LAN, docker and kvm for CI and the home's containers, and the GitLab runners. Disks, boot and NVIDIA are in
+# tower-hardware.nix.
+{ pkgs, ... }:
+let
+  cfg = import ./cfg.nix;
+  # The tunnel's address without its prefix length: 173.211.12.43
+  address = builtins.head (builtins.split "/" cfg.wg0.address);
+  bridgeRules = action: ''
+    iptables -t raw ${action} PREROUTING -i docker0 -d ${address} -j ACCEPT
+    iptables -t raw ${action} PREROUTING -i br-+ -d ${address} -j ACCEPT
+  '';
+  mssClamp = pkgs.writeText "mss-clamp.nft" ''
+    # Reason: its own table, so loading it never touches Docker's, wg-quick's or fail2ban's rules;
+    # the empty declare-then-delete makes a reload idempotent
+    table inet mss_clamp
+    delete table inet mss_clamp
+    table inet mss_clamp {
+      chain forward {
+        type filter hook forward priority mangle; policy accept;
+        # Reason: the tunnel's MTU is 1420 but Docker's bridges are 1500, so containers would ask peers for
+        # segments the tunnel can't carry; rt mtu clamps the SYN's MSS to the route's MTU
+        oifname "wg0" tcp flags syn tcp option maxseg size set rt mtu
+      }
+    }
+  '';
+in
+{
+  imports = [ ./wg0.nix ./runner.nix ];
+
+  networking.hostName = "tower";
+  time.timeZone = "America/Chicago";
+
+  services.openssh = {
+    enable = true;
+    ports = [ cfg.ssh.port ];
+    settings = { PasswordAuthentication = false; KbdInteractiveAuthentication = false; PermitRootLogin = "no"; };
+  };
+  users.users.admin = {
+    isNormalUser = true;
+    extraGroups = [ "wheel" "docker" "kvm" ];
+    openssh.authorizedKeys.keys = cfg.ssh.keys;
+  };
+  # Reason: admin has no password; its SSH key is the only way in
+  security.sudo.wheelNeedsPassword = false;
+  services.fail2ban.enable = true;
+
+  services.tailscale = {
+    enable = true;
+    # Reason: the tower reaches the house LAN through the router's subnet route (tailscale up --accept-routes)
+    useRoutingFeatures = "client";
+  };
+
+  virtualisation.docker = {
+    enable = true;
+    # Reason: unused images stay a week, so a rollback still has its old tag
+    autoPrune = { enable = true; flags = [ "--all" "--filter" "until=168h" ]; };
+  };
+
+  # Reason: wg-quick drops packets to the tunnel's address that arrive on any other interface, our own
+  # containers' included; accepting the Docker bridges ahead of its rule lets them reach this host's public sites
+  networking.wg-quick.interfaces.wg0 = {
+    postUp = bridgeRules "-I";
+    preDown = bridgeRules "-D";
+  };
+
+  systemd.services.mss-clamp = {
+    description = "Clamp TCP MSS on traffic leaving the tunnel";
+    before = [ "docker.service" ];
+    wantedBy = [ "multi-user.target" ];
+    path = [ pkgs.nftables ];
+    serviceConfig = { Type = "oneshot"; RemainAfterExit = true; };
+    script = "nft -f ${mssClamp}";
+    preStop = "nft delete table inet mss_clamp";
+  };
+
+  environment.systemPackages = [ pkgs.git pkgs.vim pkgs.ghostty.terminfo ];
+
+  nix.settings = {
+    experimental-features = [ "nix-command" "flakes" ];
+    # Reason: NixOS VM tests need kvm; nixos-test and big-parallel let nixpkgs' heavier test derivations run here
+    system-features = [ "kvm" "nixos-test" "big-parallel" "benchmark" ];
+  };
+  nix.gc = { automatic = true; options = "--delete-older-than 14d"; };
+  system.stateVersion = "26.11";
+}

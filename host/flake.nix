@@ -17,6 +17,12 @@
     in
     {
       checks.x86_64-linux.wg0 = pkgs.testers.runNixOSTest ./tests/wg0.nix;
+      checks.x86_64-linux.tower = pkgs.testers.runNixOSTest ./tests/tower.nix;
+
+      nixosConfigurations.tower = nixpkgs.lib.nixosSystem {
+        system = "x86_64-linux";
+        modules = [ disko.nixosModules.disko ./tower-hardware.nix ./tower.nix ];
+      };
 
       nixosConfigurations.nixvm = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
