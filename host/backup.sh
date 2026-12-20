@@ -1,38 +1,74 @@
 #!/bin/sh
-# Pulls what must survive the tower's wipe into one archive on this machine. Never prints secrets.
+# Pulls what must survive the tower's wipe onto this machine, as two archives. Never prints secrets.
+#   tower-<ts>.tar.gz: what the new tower restores (restore.sh). SSH host keys, Tailscale and runner tokens
+#     are made fresh at the wipe instead.
+#   work-<ts>.tar.gz: work that exists only on the tower, kept on this machine; nothing restores it.
 # Usage: host/backup.sh <dest dir>   (restore: host/readme.md, "Wipe and reinstall")
 set -eu
 
 TOWER=admin@173.211.12.43
 TOWER_PORT=8922
 TOWER_KEY=~/sb-mac.pem
-# Reason: relative to /, so the archive unpacks straight into nixos-anywhere's --extra-files tree
+# Reason: relative to /, so the archive unpacks straight into the tree copied onto the new tower's /mnt
 KEEP="etc/wireguard
-etc/gitlab-runner/config.toml
-etc/ssh/ssh_host_ed25519_key
-etc/ssh/ssh_host_ed25519_key.pub
-etc/ssh/ssh_host_rsa_key
-etc/ssh/ssh_host_rsa_key.pub
-etc/ssh/ssh_host_ecdsa_key
-etc/ssh/ssh_host_ecdsa_key.pub
-var/lib/tailscale
 srv/fdroid/keystore.p12
-home/admin/fdroid/keystore.p12
 etc/fdroid.env
 etc/environment
 opt/arcnode/arcnode-ems-release.keystore"
+# What the tower-side script below writes into work-<ts>.tar.gz
+WORK="opt/content-creation/transcribe.py
+usr/local/bin/gpu-watch.py
+srv/backups
+qwen.untracked.tar
+probe-pr.HEAD
+probe-pr.diff
+probe-pr.untracked.tar
+agent.HEAD
+agent.diff
+analyst-api.HEAD
+analyst-api.bundle
+analyst-api.diff"
 
 dest=$1
 umask 077
 mkdir -p "$dest"
-out="$dest/tower-$(date +%Y%m%d-%H%M%S).tar.gz"
+ts=$(date +%Y%m%d-%H%M%S)
 
-# shellcheck disable=SC2086 # KEEP is a newline list of paths without spaces
-ssh -o BatchMode=yes -i "$TOWER_KEY" -p "$TOWER_PORT" "$TOWER" "sudo tar -C / -czf - $(echo $KEEP)" > "$out"
+tower() { ssh -o BatchMode=yes -i "$TOWER_KEY" -p "$TOWER_PORT" "$TOWER" "$@"; }
 
-listing=$(tar -tzf "$out")
-for p in $KEEP; do
-  echo "$listing" | grep -qx -e "$p" -e "$p/" || { echo "FAIL: $p missing from $out"; exit 1; }
-done
-(cd "$dest" && sha256sum "$(basename "$out")" > "$(basename "$out").sha256")
-echo "OK: $(echo "$KEEP" | wc -l) paths in $out ($(du -h "$out" | cut -f1))"
+# $1 archive, $2 newline list of paths it must hold
+check() {
+  listing=$(tar -tzf "$1")
+  for p in $2; do
+    echo "$listing" | grep -qx -e "$p" -e "$p/" -e "./$p" || { echo "FAIL: $p missing from $1"; exit 1; }
+  done
+  (cd "$dest" && sha256sum "$(basename "$1")" > "$(basename "$1").sha256")
+  echo "OK: $(echo "$2" | wc -l) paths in $1 ($(du -h "$1" | cut -f1))"
+}
+
+out="$dest/tower-$ts.tar.gz"
+# Reason: one line for the remote shell, where a newline would end the tar command
+tower "sudo tar -C / -czf - $(echo "$KEEP" | tr '\n' ' ')" > "$out"
+check "$out" "$KEEP"
+
+out="$dest/work-$ts.tar.gz"
+# Reason: git diffs and a bundle of unpushed commits instead of whole checkouts (GBs of venvs and weights);
+# each .HEAD names the commit its diff applies to
+tower 'sudo sh -s' > "$out" <<'TOWER'
+set -eu
+t=$(mktemp -d)
+trap 'rm -rf "$t"' EXIT
+g() { d=$1; shift; git -c safe.directory='*' -C "$d" "$@"; }
+untracked() { g "$1" ls-files -z --others --exclude-standard | tar -C "$1" --null -T - -cf "$2"; }
+untracked /home/admin/qwen "$t/qwen.untracked.tar"
+g /home/admin/probe/pr rev-parse HEAD > "$t/probe-pr.HEAD"
+g /home/admin/probe/pr diff --binary HEAD > "$t/probe-pr.diff"
+untracked /home/admin/probe/pr "$t/probe-pr.untracked.tar"
+g /home/gitlab-runner/agent rev-parse HEAD > "$t/agent.HEAD"
+g /home/gitlab-runner/agent diff --binary HEAD > "$t/agent.diff"
+g /home/gitlab-runner/analyst-api rev-parse HEAD > "$t/analyst-api.HEAD"
+g /home/gitlab-runner/analyst-api bundle create -q "$t/analyst-api.bundle" --branches --not --remotes
+g /home/gitlab-runner/analyst-api diff --binary HEAD > "$t/analyst-api.diff"
+tar -czf - -C / opt/content-creation/transcribe.py usr/local/bin/gpu-watch.py srv/backups -C "$t" .
+TOWER
+check "$out" "$WORK"
