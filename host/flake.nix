@@ -3,6 +3,7 @@
 {
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
+    disko = { url = "github:nix-community/disko/v1.13.0"; inputs.nixpkgs.follows = "nixpkgs"; };
     nixos-images = {
       url = "github:nix-community/nixos-images/nixos-26.11";
       inputs.nixos-stable.follows = "nixpkgs";
@@ -10,12 +11,17 @@
     };
   };
 
-  outputs = { self, nixpkgs, nixos-images, ... }:
+  outputs = { self, nixpkgs, disko, nixos-images, ... }:
     let
       pkgs = nixpkgs.legacyPackages.x86_64-linux;
     in
     {
       checks.x86_64-linux.wg0 = pkgs.testers.runNixOSTest ./tests/wg0.nix;
+
+      nixosConfigurations.nixvm = nixpkgs.lib.nixosSystem {
+        system = "x86_64-linux";
+        modules = [ disko.nixosModules.disko ./nixvm.nix ];
+      };
 
       nixosConfigurations.kexec = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";

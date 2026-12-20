@@ -1,5 +1,5 @@
 #!/bin/sh
-# Checks the nixvm build box. Run inside it: ssh <nixvm> 'sh -s' < verify.sh
+# Checks the nixvm build box. Run inside it: ssh <nixvm> 'sh -s' < nixvm-verify.sh
 set -eu
 . /etc/os-release
 [ "$ID" = nixos ] && [ "$VERSION_ID" = 26.11 ] || { echo "FAIL: want NixOS 26.11, got $PRETTY_NAME"; exit 1; }
