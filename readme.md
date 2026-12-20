@@ -30,7 +30,7 @@ home_servers -u- caddy: https
 order_station -u- gitlab: release artifacts
 ```
 
-> update_server: phone OTAs and homecloud releases, staged 1% → 10% → 50% → 100%, halted by a failed result
+> update_server: phone OTAs and homecloud releases, staged 1% → 10% → 50% → 100%, halted by a failed result; the latest ROM per device, and the device list the website's downloads page reads
 
 ### Order: flash and pair
 
