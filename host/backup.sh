@@ -58,7 +58,9 @@ tower 'sudo sh -s' > "$out" <<'TOWER'
 set -eu
 t=$(mktemp -d)
 trap 'rm -rf "$t"' EXIT
-g() { d=$1; shift; git -c safe.directory='*' -C "$d" "$@"; }
+# Reason: git as the repo's owner; as root, a diff rewrites .git/index owned by root and the owner's next
+# git (a CI job) can't touch it. Outputs go to stdout, since the owner can't write into root's $t
+g() { d=$1; shift; runuser -u "$(stat -c %U "$d")" -- git -C "$d" "$@"; }
 untracked() { g "$1" ls-files -z --others --exclude-standard | tar -C "$1" --null -T - -cf "$2"; }
 untracked /home/admin/qwen "$t/qwen.untracked.tar"
 g /home/admin/probe/pr rev-parse HEAD > "$t/probe-pr.HEAD"
@@ -67,7 +69,7 @@ untracked /home/admin/probe/pr "$t/probe-pr.untracked.tar"
 g /home/gitlab-runner/agent rev-parse HEAD > "$t/agent.HEAD"
 g /home/gitlab-runner/agent diff --binary HEAD > "$t/agent.diff"
 g /home/gitlab-runner/analyst-api rev-parse HEAD > "$t/analyst-api.HEAD"
-g /home/gitlab-runner/analyst-api bundle create -q "$t/analyst-api.bundle" --branches --not --remotes
+g /home/gitlab-runner/analyst-api bundle create -q - --branches --not --remotes > "$t/analyst-api.bundle"
 g /home/gitlab-runner/analyst-api diff --binary HEAD > "$t/analyst-api.diff"
 tar -czf - -C / opt/content-creation/transcribe.py usr/local/bin/gpu-watch.py srv/backups -C "$t" .
 TOWER
