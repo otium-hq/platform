@@ -25,4 +25,8 @@ grep '^ANDROID_RELEASE_' "$extra/etc/environment" > "$extra/etc/arcnode-release.
 [ "$(wc -l < "$extra/etc/arcnode-release.env")" -eq 4 ] || { echo "FAIL: want 4 ANDROID_RELEASE_ values"; exit 1; }
 rm "$extra/etc/environment"
 
+# Reason: tar makes the parents (etc, srv, opt) under umask 077, and the copy onto /mnt would carry 0700 onto the
+# new root's /etc; the secrets stay guarded by their own 0600 and etc/wireguard's 0700
+find "$extra" -mindepth 1 -type d ! -path "$wg" -exec chmod 755 {} +
+
 echo "OK: $extra is ready to copy onto /mnt"
