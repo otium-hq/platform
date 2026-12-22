@@ -1,5 +1,5 @@
 # The tower's own NixOS, under the product: SSH on its port by key only, Hoppy's wg0, Tailscale onto the house
-# LAN, docker and kvm for CI and the home's containers, and the GitLab runners. Disks, boot and NVIDIA are in
+# LAN, docker and kvm for CI and the home's containers, and the GitLab runners. Disks and boot are in
 # tower-hardware.nix.
 { pkgs, ... }:
 let
@@ -41,6 +41,9 @@ in
     extraGroups = [ "wheel" "docker" "kvm" ];
     openssh.authorizedKeys.keys = cfg.ssh.keys;
   };
+  # Reason: root's password is for the BMC console only; sshd takes no passwords and no root. restore.sh puts the
+  # hash on /mnt before nixos-install, so it's there when NixOS creates root
+  users.users.root.hashedPasswordFile = "/etc/root-password.hash";
   # Reason: admin has no password; its SSH key is the only way in
   security.sudo.wheelNeedsPassword = false;
   services.fail2ban.enable = true;

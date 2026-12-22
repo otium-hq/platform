@@ -1,7 +1,7 @@
 # The tower's hardware: ASRock Rack X470D4U (UEFI), Ryzen 9 3950X, two Intel i210 NICs (the LAN on enp36s0),
-# two RTX 3060s, and two NVMe drives in one LVM volume group under an ext4 root. Only the real tower imports
-# this; the VM test runs tower.nix alone.
-{ config, ... }:
+# and two NVMe drives in one LVM volume group under an ext4 root. Its two RTX 3060s get no NVIDIA driver:
+# nothing on the tower uses a GPU. Only the real tower imports this; the VM test runs tower.nix alone.
+{ ... }:
 let
   # Reason: by-id names carry the serial, so a disk can't swap places with the other between boots
   BIG = "/dev/disk/by-id/nvme-PCIe_SSD_21042640000184"; # Phison E12, 3.6T
@@ -16,18 +16,6 @@ in
   hardware.cpu.amd.updateMicrocode = true;
   hardware.enableRedistributableFirmware = true;
   networking.useDHCP = true;
-
-  # Reason: the NixOS NVIDIA module turns on through videoDrivers; no X server runs
-  services.xserver.videoDrivers = [ "nvidia" ];
-  # Reason: NVIDIA's userspace driver is unfree, open kernel modules or not
-  nixpkgs.config.allowUnfree = true;
-  hardware.nvidia = {
-    # Reason: NVIDIA's own recommendation for Turing and newer, the 3060s' Ampere included
-    open = true;
-    package = config.boot.kernelPackages.nvidiaPackages.production;
-  };
-  # Reason: containers ask for a GPU by CDI name (nvidia.com/gpu=0), which this toolkit's specs provide
-  hardware.nvidia-container-toolkit.enable = true;
 
   # Reason: ROM builds outgrow 62G of RAM at their peak; swap catches the peak, swappiness keeps it a last resort
   boot.kernel.sysctl."vm.swappiness" = 10;

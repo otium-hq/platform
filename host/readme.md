@@ -1,7 +1,7 @@
 # host
 
 The tower's own NixOS (otium ADR §13): sshd on 8922 by key only, Hoppy's wg0 (its public IPv4 and default
-route), Tailscale onto the house, docker, kvm, NVIDIA and the GitLab runners. `flake.nix` also builds the kexec
+route), Tailscale onto the house, docker, kvm and the GitLab runners, plus a root password for the BMC console. `flake.nix` also builds the kexec
 installer that reinstalls the tower, and nixvm, the NixOS build box that runs on the tower until the wipe.
 
 ## Check
@@ -12,7 +12,7 @@ CI has no Nix runner yet, so the VM tests run on nixvm:
 nix flake check ./host   # tests/wg0.nix and tests/tower.nix
 ```
 
-`tests/tower.nix` runs `tower.nix` without `tower-hardware.nix`: no disks, no NVIDIA.
+`tests/tower.nix` runs `tower.nix` without `tower-hardware.nix`, so no disks and no boot loader.
 
 ## Wipe and reinstall
 
@@ -59,7 +59,7 @@ Nothing starts until every one holds.
    through the tower. The recovery ISO is ready (see Open).
 6. This runbook ran literally against the rehearsal VM, start to finish.
 7. Rob is on standby for the window. The owner has fresh glrt- tokens for both runners and can approve a
-   Tailscale login.
+   Tailscale login. `TOWER_ROOT_PASSWORD` is in `~/.secrets.env`.
 
 The owner says go before step 1 (kexec) and again before step 3 (disko): both are one-way.
 
@@ -71,7 +71,7 @@ Run from the laptop, in the platform checkout. `T` is the tower over Hoppy's wg0
 T='ssh -o BatchMode=yes -i ~/sb-mac.pem -p 8922'
 B=~/tower-backup                         # backup.sh's dest dir
 host/backup.sh "$B"                      # on the day; writes tower-<ts> and work-<ts> plus .sha256
-host/restore.sh "$B"/tower-<ts>.tar.gz ~/tower-tree
+host/restore.sh "$B"/tower-<ts>.tar.gz ~/tower-tree   # also hashes TOWER_ROOT_PASSWORD into etc/root-password.hash
 ```
 
 1. Kexec. The installer gets admin's authorized key as root's, Debian's SSH host keys and wg0's key, so the same
@@ -103,11 +103,9 @@ host/restore.sh "$B"/tower-<ts>.tar.gz ~/tower-tree
 
 ### Checks, in order
 
-1. `nvidia-smi` lists both 3060s, and `nvidia-container-toolkit-cdi-generator` is active. Docker requires that
-   unit (upstream's `requiredBy`), and the runners require docker. So a GPU failure stops CI while SSH and wg0
-   stay up. Fallback: `open = false` in `tower-hardware.nix`, then `nixos-rebuild switch`.
-2. docker is active: `docker run --rm --device nvidia.com/gpu=all ubuntu nvidia-smi`.
-3. wg0: `sudo wg show wg0 latest-handshakes` is recent.
+1. wg0: `sudo wg show wg0 latest-handshakes` is recent.
+2. docker is active: `docker run --rm hello-world`.
+3. The BMC console takes root with `TOWER_ROOT_PASSWORD`.
 4. Tailscale: `sudo tailscale up --accept-routes`; the owner approves the login.
 5. Runners (not rehearsed): for each name in `cfg.nix` runners, write `/etc/gitlab-runner/<name>.env` (root,
    0600) with `CI_SERVER_URL=https://gitlab.com` and `CI_SERVER_TOKEN=<glrt- token>`. Then run
@@ -121,7 +119,7 @@ host/restore.sh "$B"/tower-<ts>.tar.gz ~/tower-tree
 | Installer silent after 15 min | BMC console. If it's hung, power cycle: Debian boots, disks untouched |
 | Disko fails to mount a filesystem | A stale signature from the old layout (see Open) |
 | Installer lost after disko | Boot the recovery ISO over virtual media; redo steps 2–7 |
-| New system up, no SSH | The console can't log in (no passwords): ISO, `disko --mode mount`, fix, nixos-install |
+| New system up, no SSH | BMC console, log in as root, fix, `nixos-rebuild switch`. Doesn't boot: ISO, `disko --mode mount`, fix, nixos-install |
 | A later upgrade breaks | BMC console, previous generation in systemd-boot. Not after the first install: there's none |
 
 ### Open
@@ -129,6 +127,5 @@ host/restore.sh "$B"/tower-<ts>.tar.gz ~/tower-tree
 Each is the owner's call.
 - BMC reach path with the tower down. A temporary Tailscale subnet route is recommended.
 - Recovery ISO: upstream NixOS minimal (console only), or one built from host/ with admin's key and sshd on 8922.
-- Console login: key-only (no passwords), or a root password kept as a secret for the BMC console.
 - Disko stale signature: it formatted cleanly on the exact layout. If it fails on the tower, `blkdiscard` both
   drives and rerun step 3.

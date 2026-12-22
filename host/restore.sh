@@ -1,16 +1,21 @@
 #!/bin/sh
 # Turns backup.sh's tower archive into the tree copied onto the new tower's /mnt before nixos-install,
 # in the layout host/ reads. Never prints secrets.
-# Usage: host/restore.sh <tower-<ts>.tar.gz> <fresh dir>
+# Usage: host/restore.sh <tower-<ts>.tar.gz> <fresh dir>, with TOWER_ROOT_PASSWORD set (host/template-secrets.env)
 set -eu
 
 archive=$1
 extra=$2
+[ -n "${TOWER_ROOT_PASSWORD:-}" ] || { echo "FAIL: TOWER_ROOT_PASSWORD is unset (~/.secrets.env)"; exit 1; }
 umask 077
 (cd "$(dirname "$archive")" && sha256sum -c --quiet "$(basename "$archive").sha256")
 [ ! -e "$extra" ] || { echo "FAIL: $extra exists; give a fresh dir"; exit 1; }
 mkdir -p "$extra"
 tar -C "$extra" -xzf "$archive"
+
+# Reason: only the hash reaches the tower, for root's console login; printf is a builtin, so the password goes to
+# openssl on stdin and never shows on a command line
+printf '%s\n' "$TOWER_ROOT_PASSWORD" | openssl passwd -6 -stdin > "$extra/etc/root-password.hash"
 
 # Reason: Debian's wg-quick keeps the key inline in wg0.conf (its privatekey file holds an unused one);
 # host/ declares wg0 in Nix and reads only the key, from wg0.key
