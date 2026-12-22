@@ -18,6 +18,8 @@ opt/arcnode/arcnode-ems-release.keystore"
 # What the tower-side script below writes into work-<ts>.tar.gz
 WORK="opt/content-creation/transcribe.py
 usr/local/bin/gpu-watch.py
+home/admin/.zshrc
+home/gitlab-runner/.zshrc
 srv/backups
 qwen.untracked.tar
 probe-pr.HEAD
@@ -71,6 +73,7 @@ g /home/gitlab-runner/agent diff --binary HEAD > "$t/agent.diff"
 g /home/gitlab-runner/analyst-api rev-parse HEAD > "$t/analyst-api.HEAD"
 g /home/gitlab-runner/analyst-api bundle create -q - --branches --not --remotes > "$t/analyst-api.bundle"
 g /home/gitlab-runner/analyst-api diff --binary HEAD > "$t/analyst-api.diff"
-tar -czf - -C / opt/content-creation/transcribe.py usr/local/bin/gpu-watch.py srv/backups -C "$t" .
+tar -czf - -C / opt/content-creation/transcribe.py usr/local/bin/gpu-watch.py home/admin/.zshrc home/gitlab-runner/.zshrc \
+  srv/backups -C "$t" .
 TOWER
 check "$out" "$WORK"
