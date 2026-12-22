@@ -1,8 +1,8 @@
 # The tower's own services, in a VM: SSH only on its port and only by key, nothing else open to the LAN,
 # containers reach the tower's public address past wg-quick's guard, traffic into the tunnel gets its MSS
-# clamped, the runner user has docker, kvm and the toolset, and root's password works on the console but never
-# over SSH. Disks and boot are the real tower's alone (tower-hardware.nix). Keys and the password here are
-# throwaway test values.
+# clamped, the runner user has docker, kvm and the toolset, admin and the runner SSH in by key to zsh with
+# oh-my-zsh and their own prompt, and root's password works on the console but never over SSH. Disks and
+# boot are the real tower's alone (tower-hardware.nix). Keys and the password here are throwaway test values.
 { hostPkgs, ... }:
 let
   probe = hostPkgs.dockerTools.buildImage {
@@ -12,6 +12,7 @@ let
   };
   # Reason: openssl passwd -6, as restore.sh hashes TOWER_ROOT_PASSWORD; the password is tower-test-password
   rootHash = "$6$GF1WXfxlxV6mAzAh$hopi7SXs4/wE22IRnkH3TV38CwCX8OCDxe2.zD/ROfs4/4e5qoUptPAIHbGWMsumnPmb3WoXvViCC7yCgZOIx0";
+  snakeOil = import "${hostPkgs.path}/nixos/tests/ssh-keys.nix" hostPkgs;
 in
 {
   name = "tower";
@@ -33,6 +34,9 @@ in
       # lands on /mnt before nixos-install; environment.etc would only arrive after users are made
       system.activationScripts.rootHash.text = "install -m 600 ${pkgs.writeText "root.hash" rootHash} /etc/root-password.hash";
       system.activationScripts.users.deps = [ "rootHash" ];
+      # Reason: the LAN node's throwaway key, next to the real one from cfg.nix
+      users.users.admin.openssh.authorizedKeys.keys = [ snakeOil.snakeOilPublicKey ];
+      users.users.gitlab-runner.openssh.authorizedKeys.keys = [ snakeOil.snakeOilPublicKey ];
     };
   };
   testScript = ''
@@ -63,10 +67,28 @@ in
         assert 'oifname "wg0" tcp flags syn tcp option maxseg size set rt mtu' in clamp, clamp
 
     with subtest("the runner user has docker, kvm and the toolset"):
-        tower.succeed("su -s /bin/sh gitlab-runner -c 'docker info' >/dev/null")
+        # Reason: the shell executor runs each job as `bash -l` under the runner's own user, never its login shell
+        job = tower.succeed("systemd-run --wait --pipe --quiet --uid=gitlab-runner --gid=gitlab-runner bash -l -c 'docker info >/dev/null && echo job-ok'")
+        assert job.strip() == "job-ok", job
         tower.succeed("id -nG gitlab-runner | grep -qw kvm")
         tower.succeed("systemctl show -p Environment gitlab-runner | grep -q 'ANDROID_HOME=.*JAVA_HOME=\\|JAVA_HOME=.*ANDROID_HOME='")
         tower.succeed("stat -c %U /srv/rom | grep -qx gitlab-runner")
+
+    with subtest("admin and the runner SSH in by key to zsh, oh-my-zsh and their own prompt"):
+        lan.succeed("install -D -m 600 ${snakeOil.snakeOilPrivateKey} /root/.ssh/id_ecdsa")
+        ssh = "ssh -p 8922 -o BatchMode=yes -o StrictHostKeyChecking=no "
+        tower.succeed("grep -q sb-mac /etc/ssh/authorized_keys.d/gitlab-runner")
+        for user, home, emoji in [("admin", "/home/admin", "%2{⚡%} "), ("gitlab-runner", "/var/lib/gitlab-runner", "%2{🏃%}")]:
+            tower.succeed("test -f " + home + "/.zshrc")
+            shell = lan.succeed(ssh + user + "@tower 'echo $SHELL'").strip()
+            assert shell.endswith("/zsh"), shell
+            out = lan.succeed(ssh + user + "@tower \"zsh -i -c 'whence -w omz; print -r -- \\$ZSH_THEME:\\$plugins:\\$PROMPT'\"")
+            assert "omz: function" in out, out
+            assert out.splitlines()[-1].startswith("robbyrussell:git:" + emoji + "%(?:"), out
+        tower.succeed("echo 'export PROBE_SECRET=probe' > /home/admin/.secrets.env")
+        assert lan.succeed(ssh + "admin@tower 'echo $PROBE_SECRET'").strip() == "probe"
+        tools = lan.succeed(ssh + "gitlab-runner@tower 'command -v uv; echo $JAVA_HOME'").split()
+        assert tools[0].endswith("/uv") and tools[1].startswith("/nix/store/"), tools
 
     # Reason: last, since its failed SSH login counts toward fail2ban's ban of the LAN node
     with subtest("root's password works on the console, never over SSH"):
