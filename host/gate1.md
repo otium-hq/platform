@@ -43,7 +43,7 @@ otium-hq/website) have no row. Archived and deletion-scheduled repos are left ou
 | otium-hq/watch | 76690e9 | check | mirror | pass |  |
 | otium-hq/wger | 8deb8dc89 | checks | build-image,mirror | pass |  |
 | arcnode-io/dlr-line-loading-sim | b7b987c | check | mirror | pass | lock update: real pipeline green. Board steps removed in the proof copy |
-| arcnode-io/dlr-rtu-firmware | 899549f | checks | mirror | Pi only | lock update: every step green but the Pi ones (Pi off the tailnet since ~13 Oct), red since 4 Oct. Fix: Pi steps out of CI, as python-circuitpython |
+| arcnode-io/dlr-rtu-firmware | 46f2e64 | checks | mirror | pass | Pi steps out of CI (owner), as python-circuitpython: real pipeline green. Pi off the tailnet since ~13 Oct |
 | arcnode-io/dlr-rtu-pcb | 56f0562 | checks | mirror | pass | caused by the move (forced /usr/share/kicad): setdefault a0c8e68, real pipeline green. Reads sibling ../dlr-rtu-firmware (runbook order) |
 | arcnode-io/edp-api | bf1d390 | checks | build,deploy,publish_device_api,mirror | pass | lock update: real pipeline green, build and deploy included. graphviz fixed host-side (platform 38cc71e) |
 | arcnode-io/edp-interface-plates | 1187c5c | checks | deploy,mirror | pass |  |
@@ -56,6 +56,6 @@ otium-hq/website) have no row. Archived and deletion-scheduled repos are left ou
 | arcnode-io/ems-industrial-fixtures | 79fabc3 | check | publish-mock-modbus-server,publish-mock-snmp-agent,publish-mock-redfish-service,publish-mock-dnp3-outstation,publish-mock-bacnet-device,mirror | audit only | audit fails today too; lock update ready, held by the owner: a push republishes its libraries |
 | arcnode-io/ems-industrial-gateway | 934faa5 | check | build,mirror | audit only | audit fails today too; lock update ready, held by the owner: a push republishes its libraries |
 | arcnode-io/mock-derms-dispatch-api | 731dffb | check | publish,mirror | pass | as ems-der-control-api |
-| arcnode-io/platform-api | e354099 | checks,shell | build,build_telemetry_writer,build_hivemq,publish_compose,publish_iso,deploy_platform,e2e_commercial,e2e_defense,mirror | publish_iso | lock update: checks, builds and publish_compose green. publish_iso red: build.sh's Debian 13.7.0 netinst URL moved (404). Fix: Debian's archive URL, same sha256 |
+| arcnode-io/platform-api | 87a8a44 | checks,shell | build,build_telemetry_writer,build_hivemq,publish_compose,publish_iso,deploy_platform,e2e_commercial,e2e_defense,mirror | pass | publish_iso fetched Debian 13.7.0 from debian-cd/current, which moved on to 13.8 (404); now from Debian's archive, same sha256 (87a8a44): real pipeline green, publish_iso and deploy_platform included |
 | arcnode-io/website |  |  | deploy | skipped | deploy only: check after the install |
 | engineering-with-ai/website |  |  | deploy,mirror | skipped | deploy only: check after the install |
