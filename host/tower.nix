@@ -78,6 +78,9 @@ in
     enable = true;
     # Reason: unused images stay a week, so a rollback still has its old tag
     autoPrune = { enable = true; flags = [ "--all" "--filter" "until=168h" ]; };
+    # Reason: today's runner uses the classic overlay2 store; Docker 29 defaults fresh installs to the containerd
+    # store, where a test's first pull of an image intermittently comes back ImageNotFound
+    daemon.settings.features.containerd-snapshotter = false;
   };
 
   # Reason: wg-quick drops packets to the tunnel's address that arrive on any other interface, our own

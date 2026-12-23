@@ -17,6 +17,8 @@ in
   environment.systemPackages = toolset.packages;
   environment.variables = toolset.env;
   virtualisation.docker.enable = true;
+  # Reason: the tower's image store, so the proof sees what its jobs will
+  virtualisation.docker.daemon.settings.features.containerd-snapshotter = false;
   programs.nix-ld = { enable = true; libraries = toolset.ldLibraries; };
   nixpkgs.config = { allowUnfree = true; android_sdk.accept_license = true; };
   nix.settings = {

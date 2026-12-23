@@ -79,6 +79,9 @@ in
         lan.fail("nc -z -w 2 tower 5555")
 
     with subtest("containers reach the tower's public address past wg-quick's guard"):
+        # Reason: today's runner uses Docker's classic overlay2 store; on the containerd store, a test's first
+        # pull of an image intermittently comes back ImageNotFound (ems-analyst's testcontainers)
+        tower.succeed("docker info -f '{{.Driver}}' | grep -qx overlay2")
         tower.succeed("docker load < ${probe}")
         tower.succeed("docker network create probe")
         for net in ["bridge", "probe"]:
