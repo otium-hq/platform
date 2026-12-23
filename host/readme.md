@@ -76,6 +76,9 @@ Run from the laptop, in the platform checkout. `T` is the tower over Hoppy's wg0
 ```sh
 T='ssh -o BatchMode=yes -i ~/sb-mac.pem -p 8922'
 B=~/tower-backup                         # backup.sh's dest dir
+# rom's nightly (08:00 UTC) builds for hours: pause it, then no job may be running (each is gitlab-runner's child)
+glab api -X PUT projects/otium-hq%2From/pipeline_schedules/4637181 -f active=false
+$T admin@173.211.12.43 '! pgrep -P "$(pgrep -o -x gitlab-runner)"'   # again right before step 1
 host/backup.sh "$B"                      # on the day; writes tower-<ts> and work-<ts> plus .sha256
 host/restore.sh "$B"/tower-<ts>.tar.gz ~/tower-tree   # also hashes TOWER_ROOT_PASSWORD into etc/root-password.hash
 ```
@@ -157,7 +160,8 @@ host/restore.sh "$B"/tower-<ts>.tar.gz ~/tower-tree   # also hashes TOWER_ROOT_P
 4. Boards. ESP32-C3: `lsusb` lists `303a:1001`, and as gitlab-runner `probe-rs list` finds it; then the check
    jobs of rust-embassy and dlr-line-loading-sim. Pi: the healthcheck and hardware-in-loop steps of
    dlr-rtu-firmware and python-circuitpython. nixvm has neither board.
-5. arcnode, then gate 1's skipped jobs and rom's kernel, node, boot-test and release jobs.
+5. arcnode, then gate 1's skipped jobs and rom's kernel, node, boot-test and release jobs. Then rom's nightly back
+   on: `glab api -X PUT projects/otium-hq%2From/pipeline_schedules/4637181 -f active=true`.
 
 ### Job passwords
 
