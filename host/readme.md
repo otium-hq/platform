@@ -63,6 +63,9 @@ Nothing starts until every one holds.
 6. This runbook ran literally against the rehearsal VM, start to finish.
 7. Rob is on standby for the window. The owner can approve a Tailscale login. `TOWER_ROOT_PASSWORD` is in
    `~/.secrets.env`.
+8. The owner knows what disko erases for good, with nothing saved: the juno.casa services and all the media,
+   including Matrix history, Paperless documents, wger data, Home Assistant and the Plaid sync. They get rebuilt
+   later.
 
 The owner says go before step 1 (kexec) and again before step 3 (disko): both are one-way.
 
@@ -112,7 +115,8 @@ host/restore.sh "$B"/tower-<ts>.tar.gz ~/tower-tree   # also hashes TOWER_ROOT_P
 3. docker is active: `docker run --rm hello-world`.
 4. The mirror key: as gitlab-runner, `ssh -T git@github.com` greets it by name.
 5. Restored files: `/etc/environment` (root, 0600) without PATH, JAVA_HOME, ANDROID_HOME or ANDROID_SDK_ROOT;
-   `/srv/fdroid` whole; `/opt/arcnode/arcnode-ems-release.keystore` and `~gitlab-runner/.ssh` the runner's.
+   `/srv/fdroid` whole; `/opt/arcnode/arcnode-ems-release.keystore` and `~gitlab-runner/.ssh` the runner's;
+   `/srv/rom/keys` the runner's with `keys.mk`, dir 0700, the 90 `*.pk8` 0600 and the rest 0644.
 6. Runners (not rehearsed), each reusing its glrt- token from the backup. The runner starts only once every
    name in `cfg.nix` has its file, so write them together:
    ```sh
@@ -165,4 +169,5 @@ Each is the owner's call.
 - Recovery ISO: upstream NixOS minimal (console only), or one built from host/ with admin's key and sshd on 8922.
 - Disko stale signature: it formatted cleanly on the exact layout. If it fails on the tower, `blkdiscard` both
   drives and rerun step 3.
-- Encrypting tower-<ts> to a key the owner holds offline, once rom's signing keys exist.
+- Encrypting tower-<ts> to a key the owner holds offline: it now carries rom's signing keys, which can never be
+  remade. Settle it before the day-of backup.

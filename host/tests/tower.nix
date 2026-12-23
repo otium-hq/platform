@@ -40,6 +40,10 @@ in
         install -m 600 /dev/null /var/lib/gitlab-runner/.ssh/id_ed25519
         install -m 644 /dev/null /var/lib/gitlab-runner/.gitconfig
         install -D -m 600 /dev/null /opt/arcnode/arcnode-ems-release.keystore
+        install -d -m 700 /srv/rom/keys
+        install -m 600 /dev/null /srv/rom/keys/testkey.pk8
+        install -m 644 /dev/null /srv/rom/keys/keys.mk
+        ln -sfn testkey.pk8 /srv/rom/keys/releasekey.pk8
         install -d -m 755 /srv/fdroid/repo /srv/fdroid/metadata
         install -m 600 /dev/null /srv/fdroid/config.yml
         install -m 600 /dev/null /srv/fdroid/keystore.p12
@@ -105,6 +109,9 @@ in
         for f, mode in [(".ssh", "700"), (".ssh/id_ed25519", "600"), (".gitconfig", "644")]:
             tower.succeed("stat -c '%U %a' /var/lib/gitlab-runner/" + f + " | grep -qx 'gitlab-runner " + mode + "'")
         tower.succeed("stat -c '%U %a' /opt/arcnode/arcnode-ems-release.keystore | grep -qx 'gitlab-runner 600'")
+        # Reason: rom's signing keys can never be remade once a phone trusts them; rom's CI signs with them as the runner
+        for f, mode in [("", "700"), ("/testkey.pk8", "600"), ("/keys.mk", "644")]:
+            tower.succeed("stat -c '%U %a' /srv/rom/keys" + f + " | grep -qx 'gitlab-runner " + mode + "'")
 
     with subtest("an APK a job drops in the inbox runs the publish as fdroid, with its tools and env"):
         tower.succeed("systemd-run --wait --quiet --uid=gitlab-runner --gid=gitlab-runner sh -c 'echo apk > /srv/fdroid/inbox/new.apk'")

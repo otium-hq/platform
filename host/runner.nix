@@ -54,7 +54,7 @@ in
   system.activationScripts.runnerRestored = {
     deps = [ "users" ];
     text = ''
-      for f in /var/lib/gitlab-runner/.ssh /var/lib/gitlab-runner/.gitconfig /opt/arcnode/arcnode-ems-release.keystore; do
+      for f in /var/lib/gitlab-runner/.ssh /var/lib/gitlab-runner/.gitconfig /opt/arcnode/arcnode-ems-release.keystore /srv/rom/keys; do
         if [ -e "$f" ]; then chown -R gitlab-runner:gitlab-runner "$f"; fi
       done
     '';

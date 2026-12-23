@@ -37,6 +37,13 @@ chmod 644 "$extra/var/lib/gitlab-runner/.gitconfig"
 # Reason: the tower's copy is 0777; the umask leaves it 0700, and a keystore needs no exec bit
 chmod 600 "$extra/opt/arcnode/arcnode-ems-release.keystore"
 
+# Reason: rom's signing keys get back the modes rom's keys job gave them; tar under the umask leaves the public
+# halves 0600, and the dir stays out of the 755 below. runner.nix hands them to the runner
+keys="$extra/srv/rom/keys"
+chmod 700 "$keys"
+find "$keys" -type f -name '*.pk8' -exec chmod 600 {} +
+find "$keys" -type f ! -name '*.pk8' -exec chmod 644 {} +
+
 # Reason: the runners' registrations stay in the archive; the NixOS runner writes its own config.toml
 rm -r "${extra:?}/etc/gitlab-runner"
 
@@ -55,7 +62,7 @@ for v in groups/otium-hq:OTIUM_RELEASE_KEYSTORE_B64 groups/otium-hq:OTIUM_RELEAS
 done
 
 # Reason: tar makes the parents (etc, srv, opt) under umask 077, and the copy onto /mnt would carry 0700 onto the
-# new root's /etc; the secrets stay guarded by their own 0600 and etc/wireguard's 0700
-find "$extra" -mindepth 1 -type d ! -path "$wg" ! -path "$extra/var/lib/gitlab-runner/.ssh" -exec chmod 755 {} +
+# new root's /etc; the secrets stay guarded by their own 0600 and their dirs' 0700
+find "$extra" -mindepth 1 -type d ! -path "$wg" ! -path "$extra/var/lib/gitlab-runner/.ssh" ! -path "$keys" -exec chmod 755 {} +
 
 echo "OK: $extra is ready to copy onto /mnt"
