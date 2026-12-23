@@ -44,7 +44,9 @@ Nothing starts until every one holds.
 4. The kexec tarball (`nix build ./host#kexec` on nixvm) is in the laptop's platform checkout, and both backup
    archives are on the laptop. nixvm dies with the wipe.
 5. BMC, a hard gate: no kexec before it passes. Logged in, and an ISO mounts over virtual media through the path
-   we'd use with the tower down, not through the tower. The recovery ISO is ready (see Open).
+   we'd use with the tower down, not through the tower. Both recovery ISOs sit where it mounts from (see Open):
+   ours (`nix build ./host#iso`: root by admin's key on 8922, flakes on) and upstream's minimal, checksum checked,
+   the spare: console only, `sudo -i`, and `--extra-experimental-features 'nix-command flakes'` on each nix call.
 6. This runbook ran word for word against the rehearsal VM, start to finish, after its last change
    ([`rehearse/`](rehearse/readme.md)).
 7. Rob is on standby for the window. The owner can approve a Tailscale login. `TOWER_ROOT_PASSWORD` is in
@@ -190,6 +192,6 @@ Mount instead of disko, from the ISO:
 
 Each is the owner's call.
 - BMC reach path with the tower down. A temporary Tailscale subnet route is recommended.
-- Recovery ISO: upstream NixOS minimal (console only), or one built from host/ with admin's key and sshd on 8922.
+- Where the BMC mounts virtual media from, settled at its test; both ISOs go there, not on the tower's drives.
 - Disko stale signature: it formatted cleanly on the exact layout. If it fails on the tower, `blkdiscard` both
   drives and rerun step 3.

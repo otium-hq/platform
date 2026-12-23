@@ -1,5 +1,6 @@
 # host: the tower's own NixOS (otium ADR §13), the machine under the product: sshd, Hoppy's wg0, Tailscale,
-# docker, kvm and the GitLab runners. It also builds the kexec installer that reinstalls the tower.
+# docker, kvm and the GitLab runners. It also builds the kexec installer that reinstalls the tower, and the
+# recovery ISO for when it can't boot.
 {
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
@@ -39,5 +40,11 @@
         ];
       };
       packages.x86_64-linux.kexec = self.nixosConfigurations.kexec.config.system.build.kexecInstallerTarball;
+
+      nixosConfigurations.iso = nixpkgs.lib.nixosSystem {
+        system = "x86_64-linux";
+        modules = [ "${nixpkgs}/nixos/modules/installer/cd-dvd/installation-cd-minimal.nix" ./iso.nix ];
+      };
+      packages.x86_64-linux.iso = self.nixosConfigurations.iso.config.system.build.isoImage;
     };
 }
