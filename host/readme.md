@@ -76,9 +76,12 @@ Run from the laptop, in the platform checkout. `T` is the tower over Hoppy's wg0
 ```sh
 T='ssh -o BatchMode=yes -i ~/sb-mac.pem -p 8922'
 B=~/tower-backup                         # backup.sh's dest dir
-# rom's nightly (08:00 UTC) builds for hours: pause it, then no job may be running (each is gitlab-runner's child)
-glab api -X PUT projects/otium-hq%2From/pipeline_schedules/4637181 -f active=false
-$T admin@173.211.12.43 '! pgrep -P "$(pgrep -o -x gitlab-runner)"'   # again right before step 1
+# no new job from here on: rom's nightly (08:00 UTC, builds for hours) and today's six runners paused in GitLab;
+# fsenergy and agent-framework, then cfg.nix's four. Each prints "paused":true
+glab api -X PUT projects/otium-hq%2From/pipeline_schedules/4637181 -f active=false | grep -o '"active":[a-z]*'
+for r in 46119506 49360397 52215890 52646270 54774255 55886176; do
+  glab api -X PUT runners/$r -f paused=true | grep -o '"paused":[a-z]*'; done
+$T admin@173.211.12.43 '! pgrep -P "$(pgrep -o -x gitlab-runner)"'   # no job running: each is gitlab-runner's child
 host/backup.sh "$B"                      # on the day; writes tower-<ts> and work-<ts> plus .sha256
 host/restore.sh "$B"/tower-<ts>.tar.gz ~/tower-tree   # also hashes TOWER_ROOT_PASSWORD into etc/root-password.hash
 ```
@@ -130,7 +133,9 @@ host/restore.sh "$B"/tower-<ts>.tar.gz ~/tower-tree   # also hashes TOWER_ROOT_P
    done
    $T admin@173.211.12.43 'sudo grep -c "^CI_SERVER_TOKEN=glrt-" /etc/gitlab-runner/*.env; sudo systemctl restart gitlab-runner'
    ```
-   Each file counts 1. Then the first pipelines, below.
+   Each file counts 1. The tokens keep their runner IDs, still paused: unpause cfg.nix's four
+   (`for r in 52215890 52646270 54774255 55886176; do glab api -X PUT runners/$r -f paused=false; done`).
+   Then the first pipelines, below.
 7. Tailscale: `sudo tailscale up --accept-routes`; the owner approves the login.
 8. F-Droid: `sudo systemctl start fdroid-publish` runs the restored publish.sh (an idempotent sync to S3);
    `systemctl show -p Result fdroid-publish` says `Result=success`. Then, from the laptop, `delivery/check.py`
