@@ -4,7 +4,7 @@
 #     identity, every runner's registration in config.toml, all of /srv/fdroid (key, config, repo), and rom's
 #     signing keys, which can never be remade once a phone trusts them. SSH host keys and Tailscale aren't kept.
 #   work-<ts>.tar.gz: work that exists only on the tower, kept on this machine; nothing restores it.
-# Usage: host/backup.sh <dest dir>   (restore: host/readme.md, "Wipe and reinstall")
+# Usage: host/backup.sh <dest dir>   (restore: host/wipe.md)
 set -eu
 
 TOWER=admin@173.211.12.43
