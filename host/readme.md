@@ -135,15 +135,22 @@ host/restore.sh "$B"/tower-<ts>.tar.gz ~/tower-tree   # also hashes TOWER_ROOT_P
 
 ### First pipelines, in order
 
-1. engineering-with-ai and otium, python-mcp-server before python-pydantic-ai in each group that has both:
+1. As gitlab-runner, the AVD the React Native repos' Detox tests boot, made as today's:
+   ```sh
+   echo no | $ANDROID_HOME/cmdline-tools/*/bin/avdmanager create avd -n Pixel_6_API_33 -d pixel_6 \
+     -k 'system-images;android-33;google_apis_playstore;x86_64'
+   sed -i -E 's/^hw.ramSize=.*/hw.ramSize=1536M/; s/^disk.dataPartition.size=.*/disk.dataPartition.size=6442450944/;
+     s/^hw.gpu.enabled=.*/hw.gpu.enabled=no/' ~/.android/avd/Pixel_6_API_33.avd/config.ini
+   ```
+2. engineering-with-ai and otium, python-mcp-server before python-pydantic-ai in each group that has both:
    pydantic-ai's tests run `uv run --project ../python-mcp-server`, the runner's own checkout of it.
-2. The owner-approved lines that only work here: no `export JAVA_HOME=` in java-spring-jpa, ems-der-control-api
+3. The owner-approved lines that only work here: no `export JAVA_HOME=` in java-spring-jpa, ems-der-control-api
    and mock-derms-dispatch-api; `playwright install chromium`, without `--with-deps`, in typescript-react-web,
    ems-hmi and platform-api. Each pipeline green.
-3. Boards. ESP32-C3: `lsusb` lists `303a:1001`, and as gitlab-runner `probe-rs list` finds it; then the check
+4. Boards. ESP32-C3: `lsusb` lists `303a:1001`, and as gitlab-runner `probe-rs list` finds it; then the check
    jobs of rust-embassy and dlr-line-loading-sim. Pi: the healthcheck and hardware-in-loop steps of
    dlr-rtu-firmware and python-circuitpython. nixvm has neither board.
-4. arcnode, then gate 1's skipped jobs and rom's kernel, node, boot-test and release jobs.
+5. arcnode, then gate 1's skipped jobs and rom's kernel, node, boot-test and release jobs.
 
 ### Job passwords
 
@@ -169,5 +176,3 @@ Each is the owner's call.
 - Recovery ISO: upstream NixOS minimal (console only), or one built from host/ with admin's key and sshd on 8922.
 - Disko stale signature: it formatted cleanly on the exact layout. If it fails on the tower, `blkdiscard` both
   drives and rerun step 3.
-- Encrypting tower-<ts> to a key the owner holds offline: it now carries rom's signing keys, which can never be
-  remade. Settle it before the day-of backup.

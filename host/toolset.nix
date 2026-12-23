@@ -10,8 +10,11 @@ let
     includeNDK = true;
     ndkVersions = [ "26.1.10909125" ];
     cmakeVersions = [ "3.22.1" ];
-    includeEmulator = false;
-    includeSystemImages = false;
+    # Reason: the React Native repos' Detox tests boot an AVD of this image, as today's runner does
+    includeEmulator = true;
+    includeSystemImages = true;
+    systemImageTypes = [ "google_apis_playstore" ];
+    abiVersions = [ "x86_64" ];
   };
 in
 {
