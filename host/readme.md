@@ -126,8 +126,9 @@ host/restore.sh "$B"/tower-<ts>.tar.gz ~/tower-tree   # also hashes TOWER_ROOT_P
    Each file counts 1. Then a pipeline per repo goes green, engineering-with-ai and otium first, then arcnode,
    then gate 1's skipped jobs.
 7. Tailscale: `sudo tailscale up --accept-routes`; the owner approves the login.
-8. F-Droid: `sudo systemctl start fdroid-publish` runs the restored publish.sh (an idempotent sync to S3), and
-   `journalctl -u fdroid-publish -b` ends without an error. Then a phone takes an update from fdroid.otium.run.
+8. F-Droid: `sudo systemctl start fdroid-publish` runs the restored publish.sh (an idempotent sync to S3);
+   `systemctl show -p Result fdroid-publish` says `Result=success`. Then, from the laptop, `delivery/check.py`
+   passes: it checks the signature and every APK hash as a phone would.
 
 ### Job passwords
 

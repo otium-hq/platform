@@ -28,11 +28,12 @@ in
     kicad-small gmsh calculix-ccx ngspice librsvg
     qemu_kvm xorriso
   ];
-  # Reason: bpy and VTK wheels want X11 and GL; Playwright's Chromium wants the GTK/NSS stack. nix-ld adds
-  # these to its own base set
+  # Reason: bpy, VTK and gmsh wheels want X11, GL and gmsh's FLTK libraries; Playwright's Chromium wants the
+  # GTK/NSS stack. nix-ld adds these to its own base set
   ldLibraries = with pkgs; [
     libx11 libxi libxfixes libxrender libxext libxcomposite libxdamage libxrandr libxcb libxkbcommon libxshmfence
-    libGL libgbm libdrm
+    libsm libice libxt libxcursor libxft libxinerama fontconfig
+    libGL libGLU libgbm libdrm
     glib nss nspr atk at-spi2-atk at-spi2-core cups dbus expat alsa-lib pango cairo
   ];
   env = rec {

@@ -15,8 +15,10 @@ in
     "d /srv/fdroid/inbox 2775 gitlab-runner fdroid -"
     "Z /srv/fdroid/repo - fdroid fdroid -"
     "Z /srv/fdroid/metadata - fdroid fdroid -"
-    "Z /srv/fdroid/tmp - fdroid fdroid -"
-    "Z /srv/fdroid/rejected - fdroid fdroid -"
+    # Reason: fdroidserver makes srclibs/ at startup and fails if it can't, so these exist even without a restore
+    "d /srv/fdroid/srclibs 0755 fdroid fdroid -"
+    "d /srv/fdroid/tmp 0755 fdroid fdroid -"
+    "d /srv/fdroid/rejected 0755 fdroid fdroid -"
     "z /srv/fdroid/config.yml 0600 fdroid fdroid -"
     "z /srv/fdroid/keystore.p12 0600 fdroid fdroid -"
     "z /srv/fdroid/publish.sh 0755 root root -"
