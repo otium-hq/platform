@@ -1,0 +1,25 @@
+# Rehearsal (wipe.md, gate 6)
+
+Today's tower in miniature, on nixvm: Debian 12 on UEFI, the tower's two NVMe drives by model and serial (smaller)
+in its old LVM layout, sshd on 8922, wg0 with a throwaway key. Fresh disks every run.
+
+1. On nixvm, with start.sh, user-data and meta-data copied to `/root/rehearse/vm`:
+   `systemd-run --scope -p CPUQuota=800% -p MemoryMax=13G /root/rehearse/vm/start.sh`. It answers once
+   `/var/lib/old-layout-ready` exists on the VM.
+2. On the laptop, in a fresh copy of the platform checkout (`git archive HEAD | tar -x -C <dir>`) holding the kexec
+   tarball: `. host/rehearse/env.sh`, then
+   `ssh -i ~/sb-mac.pem -p 8922 admin@rehearsal.invalid 'sudo sh -s' < host/rehearse/seed.sh`.
+3. Run wipe.md word for word, from Steps to the first pipelines, in `sh`. These are the only differences:
+   - 173.211.12.43 reads `rehearsal.invalid`, in wipe.md's commands and in backup.sh's `TOWER` (edit the copy).
+     env.sh's ssh config routes that name to the VM and refuses the real address.
+   - glab is env.sh's stub: it logs each call and answers as GitLab would, never reaching it.
+     `TOWER_ROOT_PASSWORD` is a dummy, and the VM holds seed.sh's dummy keep and work files.
+   - `systemctl stop wg-quick-wg0` in the installer before step 3, and on the new system after check 2: the
+     throwaway key blackholes IPv4, and github.com has no IPv6. Never on the tower.
+   - Step 7's first login accepts the new key by itself; compare
+     `ssh-keygen -lF '[rehearsal.invalid]:8922' -f <env.sh's dir>/known_hosts` with step 6's fingerprint.
+   - Dummy keys and tokens can't pass check 2's handshake, check 4's greeting, check 6's runner start (GitLab
+     refuses the tokens) or check 7's login. First pipelines 2–5 need the real runners and boards.
+
+   Anything else the text doesn't say: fix wipe.md, and note it.
+4. Stop the VM: `kill "$(cat /root/rehearse/vm/qemu.pid)"` on nixvm.

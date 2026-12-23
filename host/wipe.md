@@ -45,7 +45,8 @@ Nothing starts until every one holds.
    archives are on the laptop. nixvm dies with the wipe.
 5. BMC, a hard gate: no kexec before it passes. Logged in, and an ISO mounts over virtual media through the path
    we'd use with the tower down, not through the tower. The recovery ISO is ready (see Open).
-6. This runbook ran literally against the rehearsal VM, start to finish.
+6. This runbook ran word for word against the rehearsal VM, start to finish, after its last change
+   ([`rehearse/`](rehearse/readme.md)).
 7. Rob is on standby for the window. The owner can approve a Tailscale login. `TOWER_ROOT_PASSWORD` is in
    `~/.secrets.env`.
 8. The owner knows what disko erases for good, with nothing saved: the juno.casa services and all the media,
