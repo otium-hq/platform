@@ -28,7 +28,7 @@ in
     jdk21 android.androidsdk gradle
     rustup cmake (callPackage ./cargo-cmd.nix { }) cargo-audit cargo-nextest cargo-tarpaulin cargo-udeps probe-rs-tools
     awscli2 kubectl
-    kicad-small gmsh calculix-ccx ngspice librsvg
+    kicad-small gmsh calculix-ccx ngspice librsvg graphviz
     qemu_kvm xorriso
   ];
   # Reason: bpy, VTK and gmsh wheels want X11, GL and gmsh's FLTK libraries; Playwright's Chromium wants the

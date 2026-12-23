@@ -93,7 +93,7 @@ in
         job = tower.succeed("systemd-run --wait --pipe --quiet --uid=gitlab-runner --gid=gitlab-runner bash -l -c 'docker info >/dev/null && echo job-ok'")
         assert job.strip() == "job-ok", job
         # Reason: what today's Debian runner has and the repos' jobs call
-        tools = "cargo rustup pipx semgrep kicad-cli gmsh ccx ngspice rsvg-convert aws kubectl gradle cmake qemu-system-x86_64 xorriso cargo-cmd cargo-audit cargo-nextest cargo-tarpaulin cargo-udeps probe-rs"
+        tools = "cargo rustup pipx semgrep kicad-cli gmsh ccx ngspice rsvg-convert aws kubectl gradle cmake qemu-system-x86_64 xorriso dot cargo-cmd cargo-audit cargo-nextest cargo-tarpaulin cargo-udeps probe-rs"
         # Reason: the ESP32-C3 on the tower's USB is flashed over JTAG (the udev rule) and read over serial (dialout)
         board = "id -nG gitlab-runner | grep -qw dialout || echo dialout; grep -rqs 303a /etc/udev/rules.d/ || echo esp32-udev"
         missing = tower.succeed("systemd-run --wait --pipe --quiet --uid=gitlab-runner --gid=gitlab-runner bash -l -c 'for t in " + tools + "; do command -v $t >/dev/null || echo $t; done; " + board + "'")
