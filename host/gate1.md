@@ -3,8 +3,8 @@
 Each repo's pipeline ran on nixvm's runner toolset (gitlab-ci-local), at the commit shown. A red blocks the wipe
 unless it's red today too. Jobs that publish, deploy, tag, release or push weren't run: they're listed, to check
 right after the install. Every repo's `git push --mirror --dry-run` to GitHub passed with the runner's key; the
-repos that run only that mirror job (context-mgmt, tooling-playbooks, brand, emvpt, otium, otium-hq/website)
-have no row. Archived and deletion-scheduled repos are left out.
+repos that run only that mirror job (context-mgmt, tooling-playbooks, brand, emvpt, homecloud, otium,
+otium-hq/website) have no row. Archived and deletion-scheduled repos are left out.
 
 | repo | commit | ran on nixvm | not run | result | note |
 |---|---|---|---|---|---|
@@ -57,6 +57,5 @@ have no row. Archived and deletion-scheduled repos are left out.
 | arcnode-io/ems-industrial-gateway | 934faa5 | check | build,mirror | audit only | audit fails today too; lock update ready, held by the owner: a push republishes its libraries |
 | arcnode-io/mock-derms-dispatch-api | 731dffb | check | publish,mirror | pass | as ems-der-control-api |
 | arcnode-io/platform-api | e354099 | checks,shell | build,build_telemetry_writer,build_hivemq,publish_compose,publish_iso,deploy_platform,e2e_commercial,e2e_defense,mirror | publish_iso | lock update: checks, builds and publish_compose green. publish_iso red: build.sh's Debian 13.7.0 netinst URL moved (404). Fix: Debian's archive URL, same sha256 |
-| otium-hq/homecloud |  |  |  | not run | its check job (otium-hq runner) still to run on nixvm's toolset |
 | arcnode-io/website |  |  | deploy | skipped | deploy only: check after the install |
 | engineering-with-ai/website |  |  | deploy,mirror | skipped | deploy only: check after the install |
