@@ -50,16 +50,19 @@ stop
 
 Nothing starts until every one holds.
 
-1. `nix flake check ./host` is green on nixvm, and each repo's pipeline is proven on nixvm's runner toolset.
-2. fdroid.otium.run and ota.otium.run serve from CloudFront, not the tower.
+1. `nix flake check ./host` is green on nixvm. A table lists every repo of the four runners in `cfg.nix` with
+   its commit and its full pipeline run on nixvm's runner toolset, plus `git push --mirror --dry-run` to GitHub
+   with the runner's key. A red one blocks the wipe unless it's red today too. Jobs that publish, deploy, tag,
+   release or push are skipped there and listed, to check right after the install.
+2. fdroid.otium.run serves from CloudFront, not the tower.
 3. The 12-20 backup opens: `host/restore.sh` unpacks it into a fresh dir. A fresh `host/backup.sh` on the day
    captures anything newer on the keep list.
 4. The kexec tarball and both backup archives are on the laptop. nixvm dies with the wipe.
 5. BMC: logged in, and an ISO mounts over virtual media through the path we'd use with the tower down, not
    through the tower. The recovery ISO is ready (see Open).
 6. This runbook ran literally against the rehearsal VM, start to finish.
-7. Rob is on standby for the window. The owner has fresh glrt- tokens for both runners and can approve a
-   Tailscale login. `TOWER_ROOT_PASSWORD` is in `~/.secrets.env`.
+7. Rob is on standby for the window. The owner can approve a Tailscale login. `TOWER_ROOT_PASSWORD` is in
+   `~/.secrets.env`.
 
 The owner says go before step 1 (kexec) and again before step 3 (disko): both are one-way.
 
@@ -103,14 +106,32 @@ host/restore.sh "$B"/tower-<ts>.tar.gz ~/tower-tree   # also hashes TOWER_ROOT_P
 
 ### Checks, in order
 
-1. wg0: `sudo wg show wg0 latest-handshakes` is recent.
-2. docker is active: `docker run --rm hello-world`.
-3. The BMC console takes root with `TOWER_ROOT_PASSWORD`.
-4. Tailscale: `sudo tailscale up --accept-routes`; the owner approves the login.
-5. Runners (not rehearsed): for each name in `cfg.nix` runners, write `/etc/gitlab-runner/<name>.env` (root,
-   0600) with `CI_SERVER_URL=https://gitlab.com` and `CI_SERVER_TOKEN=<glrt- token>`. Then run
-   `sudo systemctl restart gitlab-runner`. A pipeline per repo goes green.
-6. The restored files are in place: `/srv/fdroid/keystore.p12` and `/etc/arcnode-release.env` (0600).
+1. SSH as admin and as gitlab-runner lands in zsh with its emoji prompt. The BMC console takes root with
+   `TOWER_ROOT_PASSWORD`.
+2. wg0: `sudo wg show wg0 latest-handshakes` is recent.
+3. docker is active: `docker run --rm hello-world`.
+4. The mirror key: as gitlab-runner, `ssh -T git@github.com` greets it by name.
+5. Restored files: `/etc/environment` (root, 0600) without PATH, JAVA_HOME, ANDROID_HOME or ANDROID_SDK_ROOT;
+   `/srv/fdroid` whole; `/opt/arcnode/arcnode-ems-release.keystore` and `~gitlab-runner/.ssh` the runner's.
+6. Runners (not rehearsed), each reusing its glrt- token from the backup. The runner starts only once every
+   name in `cfg.nix` has its file, so write them together:
+   ```sh
+   for n in engineering-with-ai otium otium-hq arcnode; do
+     tar -xzOf "$B"/tower-<ts>.tar.gz etc/gitlab-runner/config.toml \
+       | awk -v n="$n" '$1=="name"{m=($3=="\""n"\"")} m && $1=="token"{gsub(/"/,"",$3); print "CI_SERVER_URL=https://gitlab.com"; print "CI_SERVER_TOKEN=" $3}' \
+       | $T admin@173.211.12.43 "sudo install -D -m 600 /dev/stdin /etc/gitlab-runner/$n.env"
+   done
+   $T admin@173.211.12.43 'sudo grep -c "^CI_SERVER_TOKEN=glrt-" /etc/gitlab-runner/*.env; sudo systemctl restart gitlab-runner'
+   ```
+   Each file counts 1. Then a pipeline per repo goes green, engineering-with-ai and otium first, then arcnode,
+   then gate 1's skipped jobs.
+7. Tailscale: `sudo tailscale up --accept-routes`; the owner approves the login.
+
+### Job passwords
+
+Every job sees `/etc/environment`, as on Debian. To add one: `sudoedit /etc/environment`, then
+`sudo systemctl restart gitlab-runner` while no job runs (a restart kills running jobs). Leave PATH, JAVA_HOME,
+ANDROID_HOME and ANDROID_SDK_ROOT out: they'd override the toolset's.
 
 ### If it goes wrong
 
@@ -129,3 +150,6 @@ Each is the owner's call.
 - Recovery ISO: upstream NixOS minimal (console only), or one built from host/ with admin's key and sshd on 8922.
 - Disko stale signature: it formatted cleanly on the exact layout. If it fails on the tower, `blkdiscard` both
   drives and rerun step 3.
+- Encrypting tower-<ts> to a key the owner holds offline, once rom's signing keys exist.
+- F-Droid publishing: backend-engineer-1 moves delivery to CloudFront (gate 2); host/ then declares the inbox,
+  the publish units and fdroidserver.

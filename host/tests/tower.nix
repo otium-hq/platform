@@ -1,8 +1,9 @@
 # The tower's own services, in a VM: SSH only on its port and only by key, nothing else open to the LAN,
 # containers reach the tower's public address past wg-quick's guard, traffic into the tunnel gets its MSS
-# clamped, the runner user has docker, kvm and the toolset, admin and the runner SSH in by key to zsh with
-# oh-my-zsh and their own prompt, and root's password works on the console but never over SSH. Disks and
-# boot are the real tower's alone (tower-hardware.nix). Keys and the password here are throwaway test values.
+# clamped, the runner user has docker, kvm and the toolset, jobs see /etc/environment and restored files become
+# the runner's, admin and the runner SSH in by key to zsh with oh-my-zsh and their own prompt, and root's
+# password works on the console but never over SSH. Disks and boot are the real tower's alone
+# (tower-hardware.nix). Keys and the password here are throwaway test values.
 { hostPkgs, ... }:
 let
   probe = hostPkgs.dockerTools.buildImage {
@@ -33,7 +34,14 @@ in
       # Reason: the hash file exists before NixOS creates root, as on the real tower, where restore.sh's tree
       # lands on /mnt before nixos-install; environment.etc would only arrive after users are made
       system.activationScripts.rootHash.text = "install -m 600 ${pkgs.writeText "root.hash" rootHash} /etc/root-password.hash";
-      system.activationScripts.users.deps = [ "rootHash" ];
+      # Reason: restore.sh's runner files, root-owned and there before NixOS makes the runner, as on the tower
+      system.activationScripts.restoreTree.text = ''
+        install -d -m 700 /var/lib/gitlab-runner/.ssh
+        install -m 600 /dev/null /var/lib/gitlab-runner/.ssh/id_ed25519
+        install -m 644 /dev/null /var/lib/gitlab-runner/.gitconfig
+        install -D -m 600 /dev/null /opt/arcnode/arcnode-ems-release.keystore
+      '';
+      system.activationScripts.users.deps = [ "rootHash" "restoreTree" ];
       # Reason: the LAN node's throwaway key, next to the real one from cfg.nix
       users.users.admin.openssh.authorizedKeys.keys = [ snakeOil.snakeOilPublicKey ];
       users.users.gitlab-runner.openssh.authorizedKeys.keys = [ snakeOil.snakeOilPublicKey ];
@@ -73,6 +81,12 @@ in
         tower.succeed("id -nG gitlab-runner | grep -qw kvm")
         tower.succeed("systemctl show -p Environment gitlab-runner | grep -q 'ANDROID_HOME=.*JAVA_HOME=\\|JAVA_HOME=.*ANDROID_HOME='")
         tower.succeed("stat -c %U /srv/rom | grep -qx gitlab-runner")
+
+    with subtest("jobs see /etc/environment, and restored files become the runner's"):
+        tower.succeed("systemctl show -p EnvironmentFiles gitlab-runner | grep -q '/etc/environment '")
+        for f, mode in [(".ssh", "700"), (".ssh/id_ed25519", "600"), (".gitconfig", "644")]:
+            tower.succeed("stat -c '%U %a' /var/lib/gitlab-runner/" + f + " | grep -qx 'gitlab-runner " + mode + "'")
+        tower.succeed("stat -c '%U %a' /opt/arcnode/arcnode-ems-release.keystore | grep -qx 'gitlab-runner 600'")
 
     with subtest("admin and the runner SSH in by key to zsh, oh-my-zsh and their own prompt"):
         lan.succeed("install -D -m 600 ${snakeOil.snakeOilPrivateKey} /root/.ssh/id_ecdsa")

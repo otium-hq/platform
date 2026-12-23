@@ -24,14 +24,26 @@ sed -n 's/^PrivateKey *= *//p' "$wg/wg0.conf" > "$wg/wg0.key"
 [ -s "$wg/wg0.key" ] || { echo "FAIL: no PrivateKey in wg0.conf"; exit 1; }
 rm "$wg/wg0.conf" "$wg/privatekey" "$wg/publickey"
 
-# Reason: NixOS writes its own /etc/environment; Debian's held arcnode's release-key values (and other projects'
-# secrets, which stay in the archive only)
-grep '^ANDROID_RELEASE_' "$extra/etc/environment" > "$extra/etc/arcnode-release.env"
-[ "$(wc -l < "$extra/etc/arcnode-release.env")" -eq 4 ] || { echo "FAIL: want 4 ANDROID_RELEASE_ values"; exit 1; }
-rm "$extra/etc/environment"
+# Reason: every repo's mirror job pushes to GitHub with the runner's key; its home moves to /var/lib, and
+# runner.nix hands the files to the runner once the install has made it
+mkdir -p "$extra/var/lib/gitlab-runner"
+mv "$extra/home/gitlab-runner/.ssh" "$extra/home/gitlab-runner/.gitconfig" "$extra/var/lib/gitlab-runner/"
+rm -r "${extra:?}/home"
+chmod 700 "$extra/var/lib/gitlab-runner/.ssh"
+chmod 600 "$extra/var/lib/gitlab-runner/.ssh/id_ed25519" "$extra/var/lib/gitlab-runner/.ssh/id_rsa"
+chmod 644 "$extra/var/lib/gitlab-runner/.gitconfig"
+
+# Reason: the runners' registrations stay in the archive; the NixOS runner writes its own config.toml
+rm -r "${extra:?}/etc/gitlab-runner"
+
+# Reason: /etc/environment is the runner's EnvironmentFile (runner.nix), every job's passwords as on Debian.
+# Debian's paths would override the toolset's, since an EnvironmentFile beats the unit's own environment
+env="$extra/etc/environment"
+grep -v -E '^(PATH|JAVA_HOME|ANDROID_HOME|ANDROID_SDK_ROOT)=' "$env" > "$env.new"
+mv "$env.new" "$env"
 
 # Reason: tar makes the parents (etc, srv, opt) under umask 077, and the copy onto /mnt would carry 0700 onto the
 # new root's /etc; the secrets stay guarded by their own 0600 and etc/wireguard's 0700
-find "$extra" -mindepth 1 -type d ! -path "$wg" -exec chmod 755 {} +
+find "$extra" -mindepth 1 -type d ! -path "$wg" ! -path "$extra/var/lib/gitlab-runner/.ssh" -exec chmod 755 {} +
 
 echo "OK: $extra is ready to copy onto /mnt"

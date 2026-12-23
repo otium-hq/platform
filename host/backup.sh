@@ -1,7 +1,8 @@
 #!/bin/sh
 # Pulls what must survive the tower's wipe onto this machine, as two archives. Never prints secrets.
-#   tower-<ts>.tar.gz: what the new tower restores (restore.sh). SSH host keys, Tailscale and runner tokens
-#     aren't kept: the new tower makes its own.
+#   tower-<ts>.tar.gz: what the new tower restores (restore.sh), with the runner's GitHub mirror key and git
+#     identity, every runner's registration in config.toml, and all of /srv/fdroid (key, config, repo) until
+#     its publishing moves. SSH host keys and Tailscale aren't kept.
 #   work-<ts>.tar.gz: work that exists only on the tower, kept on this machine; nothing restores it.
 # Usage: host/backup.sh <dest dir>   (restore: host/readme.md, "Wipe and reinstall")
 set -eu
@@ -11,15 +12,21 @@ TOWER_PORT=8922
 TOWER_KEY=~/sb-mac.pem
 # Reason: relative to /, so the archive unpacks straight into the tree copied onto the new tower's /mnt
 KEEP="etc/wireguard
-srv/fdroid/keystore.p12
+srv/fdroid
 etc/fdroid.env
 etc/environment
-opt/arcnode/arcnode-ems-release.keystore"
+opt/arcnode/arcnode-ems-release.keystore
+home/gitlab-runner/.ssh
+home/gitlab-runner/.gitconfig
+etc/gitlab-runner/config.toml"
 # What the tower-side script below writes into work-<ts>.tar.gz
 WORK="opt/content-creation/transcribe.py
 usr/local/bin/gpu-watch.py
 home/admin/.zshrc
 home/gitlab-runner/.zshrc
+etc/systemd/system/fdroid-publish.service
+etc/systemd/system/fdroid-publish.path
+etc/caddy/sites/fdroid.caddy
 srv/backups
 qwen.untracked.tar
 probe-pr.HEAD
@@ -74,6 +81,7 @@ g /home/gitlab-runner/analyst-api rev-parse HEAD > "$t/analyst-api.HEAD"
 g /home/gitlab-runner/analyst-api bundle create -q - --branches --not --remotes > "$t/analyst-api.bundle"
 g /home/gitlab-runner/analyst-api diff --binary HEAD > "$t/analyst-api.diff"
 tar -czf - -C / opt/content-creation/transcribe.py usr/local/bin/gpu-watch.py home/admin/.zshrc home/gitlab-runner/.zshrc \
+  etc/systemd/system/fdroid-publish.service etc/systemd/system/fdroid-publish.path etc/caddy/sites/fdroid.caddy \
   srv/backups -C "$t" .
 TOWER
 check "$out" "$WORK"
