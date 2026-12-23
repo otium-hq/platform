@@ -126,6 +126,8 @@ host/restore.sh "$B"/tower-<ts>.tar.gz ~/tower-tree   # also hashes TOWER_ROOT_P
    Each file counts 1. Then a pipeline per repo goes green, engineering-with-ai and otium first, then arcnode,
    then gate 1's skipped jobs.
 7. Tailscale: `sudo tailscale up --accept-routes`; the owner approves the login.
+8. F-Droid: `sudo systemctl start fdroid-publish` runs the restored publish.sh (an idempotent sync to S3), and
+   `journalctl -u fdroid-publish -b` ends without an error. Then a phone takes an update from fdroid.otium.run.
 
 ### Job passwords
 
@@ -151,5 +153,3 @@ Each is the owner's call.
 - Disko stale signature: it formatted cleanly on the exact layout. If it fails on the tower, `blkdiscard` both
   drives and rerun step 3.
 - Encrypting tower-<ts> to a key the owner holds offline, once rom's signing keys exist.
-- F-Droid publishing: backend-engineer-1 moves delivery to CloudFront (gate 2); host/ then declares the inbox,
-  the publish units and fdroidserver.

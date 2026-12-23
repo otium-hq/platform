@@ -1,6 +1,6 @@
 # The tower's own NixOS, under the product: SSH on its port by key only, Hoppy's wg0, Tailscale onto the house
-# LAN, docker and kvm for CI and the home's containers, the GitLab runners, and zsh with oh-my-zsh for admin and
-# the runner. Disks and boot are in tower-hardware.nix.
+# LAN, docker and kvm for CI and the home's containers, the GitLab runners, F-Droid's publish, and zsh with
+# oh-my-zsh for admin and the runner. Disks and boot are in tower-hardware.nix.
 { pkgs, ... }:
 let
   cfg = import ./cfg.nix;
@@ -26,7 +26,7 @@ let
   '';
 in
 {
-  imports = [ ./wg0.nix ./runner.nix ];
+  imports = [ ./wg0.nix ./runner.nix ./fdroid.nix ];
 
   networking.hostName = "tower";
   time.timeZone = "America/Chicago";
