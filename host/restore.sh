@@ -2,6 +2,7 @@
 # Turns backup.sh's tower archive into the tree copied onto the new tower's /mnt before nixos-install,
 # in the layout host/ reads. Never prints secrets.
 # Usage: host/restore.sh <tower-<ts>.tar.gz> <fresh dir>, with TOWER_ROOT_PASSWORD set (host/template-secrets.env)
+# and glab signed in to GitLab
 set -eu
 
 archive=$1
@@ -41,6 +42,14 @@ rm -r "${extra:?}/etc/gitlab-runner"
 env="$extra/etc/environment"
 grep -v -E '^(PATH|JAVA_HOME|ANDROID_HOME|ANDROID_SDK_ROOT)=' "$env" > "$env.new"
 mv "$env.new" "$env"
+
+# Reason: the owner set these in GitLab by hand, never on the tower; the one file gets them too. GitLab's copies
+# stay and still win in jobs. Values are plain base64 and URL characters, so systemd reads the raw line as is
+for v in groups/otium-hq:OTIUM_RELEASE_KEYSTORE_B64 groups/otium-hq:OTIUM_RELEASE_KEYSTORE_PASSWORD \
+  groups/otium-hq:FDROID_REPO_URL groups/arcnode-io:AWS_DEFAULT_REGION projects/arcnode-io%2Fdlr-rtu-firmware:PI_PYTHON; do
+  var=$(glab api "${v%%:*}/variables/${v#*:}")
+  printf '%s' "$var" | jq -r '"\(.key)=\(.value)"' >> "$env"
+done
 
 # Reason: tar makes the parents (etc, srv, opt) under umask 077, and the copy onto /mnt would carry 0700 onto the
 # new root's /etc; the secrets stay guarded by their own 0600 and etc/wireguard's 0700
