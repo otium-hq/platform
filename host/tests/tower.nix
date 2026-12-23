@@ -44,6 +44,8 @@ in
         install -m 600 /dev/null /srv/rom/keys/testkey.pk8
         install -m 644 /dev/null /srv/rom/keys/keys.mk
         ln -sfn testkey.pk8 /srv/rom/keys/releasekey.pk8
+        install -d -m 755 /srv/rom/zips/FP6
+        install -m 600 /dev/null /srv/rom/zips/FP6/lineage-FP6.zip
         install -d -m 755 /srv/fdroid/repo /srv/fdroid/metadata
         install -m 600 /dev/null /srv/fdroid/config.yml
         install -m 600 /dev/null /srv/fdroid/keystore.p12
@@ -122,6 +124,9 @@ in
         # Reason: rom's signing keys can never be remade once a phone trusts them; rom's CI signs with them as the runner
         for f, mode in [("", "700"), ("/testkey.pk8", "600"), ("/keys.mk", "644")]:
             tower.succeed("stat -c '%U %a' /srv/rom/keys" + f + " | grep -qx 'gitlab-runner " + mode + "'")
+        # Reason: rom's first signed FP6 build, 3 hours to remake; rom's CI writes the next one beside it as the runner
+        for f in ["", "/FP6", "/FP6/lineage-FP6.zip"]:
+            tower.succeed("stat -c %U /srv/rom/zips" + f + " | grep -qx gitlab-runner")
 
     with subtest("an APK a job drops in the inbox runs the publish as fdroid, with its tools and env"):
         tower.succeed("systemd-run --wait --quiet --uid=gitlab-runner --gid=gitlab-runner sh -c 'echo apk > /srv/fdroid/inbox/new.apk'")

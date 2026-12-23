@@ -110,7 +110,8 @@ host/restore.sh "$A" ~/tower-tree   # also hashes TOWER_ROOT_PASSWORD into etc/r
 4. The mirror key: as gitlab-runner, `ssh -T git@github.com` greets it by name.
 5. Restored files: `/etc/environment` (root, 0600) without PATH, JAVA_HOME, ANDROID_HOME or ANDROID_SDK_ROOT;
    `/srv/fdroid` whole; `/opt/arcnode/arcnode-ems-release.keystore` and `~gitlab-runner/.ssh` the runner's;
-   `/srv/rom/keys` the runner's with `keys.mk`, dir 0700, the 90 `*.pk8` 0600 and the rest 0644.
+   `/srv/rom/keys` the runner's with `keys.mk`, dir 0700, the 90 `*.pk8` 0600 and the rest 0644;
+   `/srv/rom/zips` the runner's, with the FP6 zip and its images in `FP6/`.
 6. Runners, each reusing its glrt- token from the backup (GitLab's check of the tokens is unrehearsed). Until
    every name in `cfg.nix` has its file, the runner shows as failed; write them together, then restart it:
    ```sh

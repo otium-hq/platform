@@ -2,7 +2,8 @@
 # Pulls what must survive the tower's wipe onto this machine, as two archives. Never prints secrets.
 #   tower-<ts>.tar.gz: what the new tower restores (restore.sh), with the runner's GitHub mirror key and git
 #     identity, every runner's registration in config.toml, all of /srv/fdroid (key, config, repo), and rom's
-#     signing keys, which can never be remade once a phone trusts them. SSH host keys and Tailscale aren't kept.
+#     signing keys, which can never be remade once a phone trusts them, and rom's first signed FP6 build (3 h to
+#     remake). SSH host keys and Tailscale aren't kept.
 #   work-<ts>.tar.gz: work that exists only on the tower, kept on this machine; nothing restores it.
 # Usage: host/backup.sh <dest dir>   (restore: host/wipe.md)
 set -eu
@@ -19,7 +20,8 @@ opt/arcnode/arcnode-ems-release.keystore
 home/gitlab-runner/.ssh
 home/gitlab-runner/.gitconfig
 etc/gitlab-runner/config.toml
-srv/rom/keys"
+srv/rom/keys
+srv/rom/zips/FP6"
 # What the tower-side script below writes into work-<ts>.tar.gz
 WORK="opt/content-creation/transcribe.py
 usr/local/bin/gpu-watch.py
