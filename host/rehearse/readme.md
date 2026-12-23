@@ -6,8 +6,8 @@ in its old LVM layout, sshd on 8922, wg0 with a throwaway key. Fresh disks every
 1. On nixvm, with start.sh, user-data and meta-data copied to `/root/rehearse/vm`:
    `systemd-run --scope -p CPUQuota=800% -p MemoryMax=13G /root/rehearse/vm/start.sh`. It answers once
    `/var/lib/old-layout-ready` exists on the VM.
-2. On the laptop, in a fresh copy of the platform checkout (`git archive HEAD | tar -x -C <dir>`) holding the kexec
-   tarball: `. host/rehearse/env.sh`, then
+2. On the laptop, in a fresh copy of the platform checkout (`git archive HEAD | tar -x -C <dir>`):
+   `. host/rehearse/env.sh`, `mkdir ~/otium-backups`, put the kexec tarball in it (gate 4), then
    `ssh -i ~/sb-mac.pem -p 8922 admin@rehearsal.invalid 'sudo sh -s' < host/rehearse/seed.sh`.
 3. Run wipe.md word for word, from Steps to the first pipelines, in `sh`. These are the only differences:
    - 173.211.12.43 reads `rehearsal.invalid`, in wipe.md's commands and in backup.sh's `TOWER` (edit the copy).

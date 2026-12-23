@@ -1,6 +1,6 @@
 # Rehearsal only, sourced on the laptop (sh or zsh): rehearsal.invalid becomes the rehearsal VM (nixvm's
 # 127.0.0.1:18922, through the tower and nixvm), the real tower's address is refused, glab answers without
-# reaching GitLab, and HOME is a scratch dir, so the runbook's ~/tower-backup and ~/tower-tree land there.
+# reaching GitLab, and HOME is a scratch dir, so the runbook's ~/otium-backups and ~/tower-tree land there.
 REH=$(mktemp -d)
 REH_KEY=$HOME/sb-mac.pem
 mkdir -p "$REH/bin" "$REH/home"

@@ -34,26 +34,35 @@ stop
 
 Nothing starts until every one holds.
 
-1. `nix flake check ./host` is green on nixvm. A table lists every repo of the four runners in `cfg.nix` with
-   its commit and its full pipeline run on nixvm's runner toolset, plus `git push --mirror --dry-run` to GitHub
-   with the runner's key. A red one blocks the wipe unless it's red today too. Jobs that publish, deploy, tag,
-   release or push are skipped there and listed, to check right after the install.
+1. `nix flake check ./host` is green on nixvm. [`gate1.md`](gate1.md) lists every repo of the four runners in
+   `cfg.nix` with its commit and its full pipeline run on nixvm's runner toolset, plus `git push --mirror
+   --dry-run` to GitHub with the runner's key. A red one blocks the wipe unless it's red today too. Jobs that
+   publish, deploy, tag, release or push are skipped there and listed, to check right after the install.
 2. fdroid.otium.run serves from CloudFront, not the tower.
-3. The 12-20 backup opens: `host/restore.sh` unpacks it into a fresh dir. A fresh `host/backup.sh` on the day
-   captures anything newer on the keep list.
-4. The kexec tarball (`nix build ./host#kexec` on nixvm) is in the laptop's platform checkout, and both backup
-   archives are on the laptop. nixvm dies with the wipe.
-5. BMC, a hard gate: no kexec before it passes. Logged in, and an ISO mounts over virtual media through the path
-   we'd use with the tower down, not through the tower. Both recovery ISOs sit where it mounts from (see Open):
-   ours (`nix build ./host#iso`: root by admin's key on 8922, flakes on) and upstream's minimal, checksum checked,
-   the spare: console only, `sudo -i`, and `--extra-experimental-features 'nix-command flakes'` on each nix call.
+3. The newest backup opens: `host/restore.sh` unpacks it into a fresh dir, and FP6's files in it match the
+   tower's (the check after the restore, below). A fresh `host/backup.sh` on the day captures anything newer.
+4. In `~/otium-backups` on the laptop: both backup archives, and the kexec tarball built on nixvm from the last
+   host/ commit, its sha256 matching what nixvm prints. nixvm dies with the wipe. From the platform checkout:
+   ```sh
+   N() { ssh -o ProxyCommand="ssh -i ~/sb-mac.pem -p 8922 -W %h:%p admin@173.211.12.43" -o HostKeyAlias=nixvm \
+     -o StrictHostKeyChecking=accept-new -i ~/sb-mac.pem -p 2222 root@127.0.0.1 "$@"; }   # SHA256:pm93tluEWk2u+q5VvmN/j8pcrssEebBREiVxC9bhSwA
+   git archive HEAD host | N 'rm -rf /root/kexec-src && mkdir /root/kexec-src && tar -C /root/kexec-src -xf - &&
+     cd "$(nix build --no-link --print-out-paths /root/kexec-src/host#kexec)" && sha256sum *.tar.gz'
+   N 'cat "$(nix build --no-link --print-out-paths /root/kexec-src/host#kexec)"/*.tar.gz' \
+     > ~/otium-backups/nixos-kexec-installer-x86_64-linux.tar.gz && sha256sum ~/otium-backups/nixos-kexec-*.tar.gz
+   ```
+5. BMC, a hard gate: no kexec before it passes. The laptop reaches it through Rob's route, the way it would with
+   the tower down, not through the tower; our ISO mounts over its console, the running Debian sees it, and the
+   next-boot choice offers it ([`recovery.md`](recovery.md)). Both ISOs (`nix build ./host#iso`, and upstream's
+   minimal, checksum checked) are in the laptop's `~/tower-iso`, and Rob has a copy.
 6. This runbook ran word for word against the rehearsal VM, start to finish, after its last change
    ([`rehearse/`](rehearse/readme.md)).
-7. Rob is on standby for the window. The owner can approve a Tailscale login. `TOWER_ROOT_PASSWORD` is in
-   `~/.secrets.env`.
+7. Rob is on standby for the window, his computer routing the BMC. The owner can approve a Tailscale login.
+   `TOWER_ROOT_PASSWORD` is in `~/.secrets.env`.
 8. The owner knows what disko erases for good, with nothing saved: the juno.casa services and all the media,
    including Matrix history, Paperless documents, wger data, Home Assistant and the Plaid sync. They get rebuilt
-   later.
+   later. Also erased: downloadable models, venvs and caches, k3s, the CI build trees and nixvm. The work archive
+   keeps, never restored: the host's own PostgreSQL, MongoDB and Neo4j, ComfyUI's outputs, minio, the crontabs.
 
 The owner says go before step 1 (kexec) and again before step 3 (disko): both are one-way.
 
@@ -63,7 +72,7 @@ Run from the laptop, in the platform checkout. `T` is the tower over Hoppy's wg0
 
 ```sh
 T() { ssh -o BatchMode=yes -i ~/sb-mac.pem -p 8922 "$@"; }   # a function, so zsh runs it too
-B=~/tower-backup                         # backup.sh's dest dir
+B=~/otium-backups                        # backup.sh's dest dir, and the kexec tarball's
 # no new job from here on: rom's nightly (08:00 UTC, builds for hours) and today's six runners paused in GitLab;
 # fsenergy and agent-framework, then cfg.nix's four. Each prints "paused":true
 glab api -X PUT projects/otium-hq%2From/pipeline_schedules/4637181 -f active=false | grep -o '"active":[a-z]*'
@@ -73,12 +82,14 @@ T admin@173.211.12.43 '! pgrep -P "$(pgrep -o -x gitlab-runner)"'   # no job run
 host/backup.sh "$B"                      # on the day; writes tower-<ts> and work-<ts> plus .sha256
 A=$(ls -t "$B"/tower-*.tar.gz | head -1)  # the tower archive it just wrote
 host/restore.sh "$A" ~/tower-tree   # also hashes TOWER_ROOT_PASSWORD into etc/root-password.hash
+T admin@173.211.12.43 'cd /srv/rom/zips/FP6 && sudo find . -type f -exec sha256sum {} +' \
+  | (cd ~/tower-tree/srv/rom/zips/FP6 && sha256sum -c --quiet) && echo 'FP6 intact'   # 3 h to remake
 ```
 
 1. Kexec. The installer gets admin's authorized key as root's, Debian's SSH host keys and wg0's key, so the same
    `known_hosts` entry still matches.
    ```sh
-   T admin@173.211.12.43 'sudo tar -C /root -xzf - && sudo /root/kexec/run' < nixos-kexec-installer-x86_64-linux.tar.gz
+   T admin@173.211.12.43 'sudo tar -C /root -xzf - && sudo /root/kexec/run' < "$B"/nixos-kexec-installer-x86_64-linux.tar.gz
    until T -o ConnectTimeout=5 root@173.211.12.43 'grep -q Zokor /etc/os-release'; do sleep 10; done
    ```
    Never stop wg-quick-wg0 in the installer. It carries SSH and the default route.
@@ -158,8 +169,9 @@ host/restore.sh "$A" ~/tower-tree   # also hashes TOWER_ROOT_PASSWORD into etc/r
    and mock-derms-dispatch-api; `playwright install chromium`, without `--with-deps`, in typescript-react-web,
    ems-hmi and platform-api. Each pipeline green.
 4. Boards. ESP32-C3: `lsusb` lists `303a:1001`, and as gitlab-runner `probe-rs list` finds it; then the check
-   jobs of rust-embassy and dlr-line-loading-sim. Pi: the healthcheck and hardware-in-loop steps of
-   dlr-rtu-firmware and python-circuitpython. nixvm has neither board.
+   jobs of rust-embassy and dlr-line-loading-sim. Pi, once it's back on the tailnet (off since October): the
+   healthcheck, integration and hardware-in-loop steps of dlr-rtu-firmware and python-circuitpython, by hand.
+   nixvm has neither board.
 5. arcnode, then gate 1's skipped jobs and rom's kernel, node, boot-test and release jobs. Then rom's nightly back
    on: `glab api -X PUT projects/otium-hq%2From/pipeline_schedules/4637181 -f active=true`.
 
@@ -172,26 +184,10 @@ they'd override the toolset's.
 
 ## When it goes wrong
 
-Kexec, disko and the reboot are the points of no return, and each fallback needs the BMC console and the recovery
-ISO (gate 5). Booted from the ISO, the tower answers on its LAN address through the reach path: `T root@10.3.4.168`.
-
-| After | If | Do |
-|---|---|---|
-| 1 Kexec | No answer on 8922 in 15 min | BMC console: the installer logs root in by itself. wg0 down: `systemctl restart wg-quick-wg0`, read its journal. Hung: power cycle; Debian boots, disks untouched |
-| 3 Disko | It fails to mount a filesystem | A stale signature from the old layout (see Open) |
-| 3 Disko | Step 5 doesn't end with `installation finished!` | Read `/root/install.log`, fix, rerun step 5: nixos-install repeats safely |
-| 3 Disko | The installer is lost | Boot the recovery ISO, copy host/ in (step 2 at the LAN address), mount instead of step 3, then 4–7 |
-| 7 Reboot | Admin doesn't answer on 8922 in 10 min | BMC console, root with `TOWER_ROOT_PASSWORD`: are wg0 and sshd up? Fix, `nixos-rebuild switch` |
-| 7 Reboot | It doesn't boot | Boot the recovery ISO, copy host/ in, mount, fix, rerun 5–7 |
-| A later upgrade | It breaks | BMC console, the previous generation in systemd-boot. Not after the first install: there's none |
-
-Mount instead of disko, from the ISO:
-`T root@10.3.4.168 '"$(nix build --no-link --print-out-paths /root/host#nixosConfigurations.tower.config.system.build.mountScript)"'`
+The BMC, the recovery ISO and the fallback at each point of no return: [`recovery.md`](recovery.md).
 
 ## Open
 
 Each is the owner's call.
-- BMC reach path with the tower down. A temporary Tailscale subnet route is recommended.
-- Where the BMC mounts virtual media from, settled at its test; both ISOs go there, not on the tower's drives.
 - Disko stale signature: it formatted cleanly on the exact layout. If it fails on the tower, `blkdiscard` both
   drives and rerun step 3.
