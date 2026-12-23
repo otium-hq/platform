@@ -105,6 +105,8 @@ in
         # Reason: Rust build scripts and Python source builds find system libraries through pkg-config, where today's
         # runner has Debian's -dev packages
         tower.succeed("d=$(systemctl show -p Environment gitlab-runner | grep -o 'PKG_CONFIG_PATH=[^ ]*' | cut -d= -f2); systemd-run --wait --pipe --quiet --uid=gitlab-runner --gid=gitlab-runner -E PKG_CONFIG_PATH=$d bash -l -c 'pkg-config --exists openssl libudev libpq sqlite3 zlib libffi'")
+        # Reason: uv's standalone Pythons look for CAs only in Debian's places (hashed /etc/ssl/certs, /etc/ssl/cert.pem)
+        tower.succeed("d=$(systemctl show -p Environment gitlab-runner | grep -o 'SSL_CERT_FILE=[^ ]*' | cut -d= -f2); grep -q 'BEGIN CERTIFICATE' \"$d\"")
         # Reason: the React Native repos' Detox tests boot an AVD of the API 33 Play image on the SDK's emulator
         tower.succeed("d=$(systemctl show -p Environment gitlab-runner | grep -o 'ANDROID_HOME=[^ ]*' | cut -d= -f2); test -x \"$d/emulator/emulator\" && test -d \"$d/system-images/android-33/google_apis_playstore/x86_64\"")
         tower.succeed("stat -c %U /srv/rom | grep -qx gitlab-runner")

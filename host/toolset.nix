@@ -47,6 +47,8 @@ in
     # (each in lib/pkgconfig or share/pkgconfig: zlib uses the latter)
     PKG_CONFIG_PATH = with pkgs.lib; concatMapStringsSep ":" (p: "${getDev p}/lib/pkgconfig:${getDev p}/share/pkgconfig")
       (with pkgs; [ openssl systemd libpq sqlite zlib libffi ]);
+    # Reason: uv's standalone Pythons look for CAs only where Debian keeps them; this is NixOS's system bundle
+    SSL_CERT_FILE = "/etc/ssl/certs/ca-certificates.crt";
     # Reason: SKiDL looks parts up through its default tool, KiCad 9, which finds the libraries only here
     KICAD9_SYMBOL_DIR = "${pkgs.kicad-small.passthru.libraries.symbols}/share/kicad/symbols";
   };
