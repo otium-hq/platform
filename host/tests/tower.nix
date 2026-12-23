@@ -65,7 +65,7 @@ in
   };
   testScript = ''
     start_all()
-    for unit in ["wg-quick-wg0", "sshd", "docker", "fail2ban", "tailscaled", "mss-clamp"]:
+    for unit in ["wg-quick-wg0", "sshd", "docker", "fail2ban", "mss-clamp"]:
         tower.wait_for_unit(f"{unit}.service")
 
     with subtest("SSH answers only on its port, by key only"):

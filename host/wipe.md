@@ -51,14 +51,15 @@ Nothing starts until every one holds.
    N 'cat "$(nix build --no-link --print-out-paths /root/kexec-src/host#kexec)"/*.tar.gz' \
      > ~/otium-backups/nixos-kexec-installer-x86_64-linux.tar.gz && sha256sum ~/otium-backups/nixos-kexec-*.tar.gz
    ```
-5. BMC, a hard gate: no kexec before it passes. The laptop reaches it through Rob's route, the way it would with
-   the tower down, not through the tower; our ISO mounts over its console, the running Debian sees it, and the
-   next-boot choice offers it ([`recovery.md`](recovery.md)). Both ISOs (`nix build ./host#iso`, and upstream's
-   minimal, checksum checked) are in the laptop's `~/tower-iso`, and Rob has a copy.
+5. BMC, a hard gate: no kexec before it passes ([`recovery.md`](recovery.md)). The laptop reaches it through Rob's
+   computer, the way it would with the tower down, not through the tower: ipmitool reads the next boot over
+   lanplus, our ISO mounts over the console and the running Debian reads it, and one restart into the ISO answers
+   at 10.3.4.168 and comes back to Debian. Both ISOs (`nix build ./host#iso`, and upstream's minimal, checksum
+   checked) are in the laptop's `~/tower-iso`.
 6. This runbook ran word for word against the rehearsal VM, start to finish, after its last change
    ([`rehearse/`](rehearse/readme.md)).
-7. Rob is on standby for the window, his computer routing the BMC. The owner can approve a Tailscale login.
-   `TOWER_ROOT_PASSWORD` is in `~/.secrets.env`.
+7. Nobody is needed on site: Rob's computer stays on the tower's LAN, awake, routing the BMC and 10.3.4.168.
+   `TOWER_ROOT_PASSWORD`, `TOWER_BMC_USER` and `TOWER_BMC_PASSWORD` are in `~/.secrets.env`.
 8. The owner knows what disko erases for good, with nothing saved: the juno.casa services and all the media,
    including Matrix history, Paperless documents, wger data, Home Assistant and the Plaid sync. They get rebuilt
    later. Also erased: downloadable models, venvs and caches, k3s, the CI build trees and nixvm. The work archive
@@ -139,8 +140,7 @@ T admin@173.211.12.43 'cd /srv/rom/zips/FP6 && sudo find . -type f -exec sha256s
    Each file counts 1. The tokens keep their runner IDs, still paused: unpause cfg.nix's four
    (`for r in 52215890 52646270 54774255 55886176; do glab api -X PUT runners/$r -f paused=false; done`).
    Then the first pipelines, below.
-7. Tailscale: `sudo tailscale up --accept-routes`; the owner approves the login.
-8. F-Droid: `sudo systemctl start fdroid-publish` runs the restored publish.sh (an idempotent sync to S3);
+7. F-Droid: `sudo systemctl start fdroid-publish` runs the restored publish.sh (an idempotent sync to S3);
    `systemctl show -p Result fdroid-publish` says `Result=success`. Then, from the laptop, `delivery/check.py`
    passes: it checks the signature and every APK hash as a phone would.
 

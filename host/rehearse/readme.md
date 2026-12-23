@@ -18,8 +18,13 @@ in its old LVM layout, sshd on 8922, wg0 with a throwaway key. Fresh disks every
      throwaway key blackholes IPv4, and github.com has no IPv6. Never on the tower.
    - Step 7's first login accepts the new key by itself; compare
      `ssh-keygen -lF '[rehearsal.invalid]:8922' -f <env.sh's dir>/known_hosts` with step 6's fingerprint.
-   - Dummy keys and tokens can't pass check 2's handshake, check 4's greeting, check 6's runner start (GitLab
-     refuses the tokens) or check 7's login. First pipelines 2–5 need the real runners and boards.
+   - Dummy keys and tokens can't pass check 2's handshake, check 4's greeting, or check 6's runner start (GitLab
+     refuses the tokens). First pipelines 2–5 need the real runners and boards.
 
    Anything else the text doesn't say: fix wipe.md, and note it.
 4. Stop the VM: `kill "$(cat /root/rehearse/vm/qemu.pid)"` on nixvm.
+5. The recovery ISO on the tower's LAN in miniature, its DHCP handing out 10.3.4.50: with `iso.sh` copied next to
+   start.sh, on nixvm `systemd-run --scope -p MemoryMax=4G /root/rehearse/vm/iso.sh <the ISO>`. Within a minute,
+   from the laptop, `ssh -o ProxyCommand='<nixvm ssh> nc 127.0.0.1 18923' -i ~/sb-mac.pem -p 8922 root@iso` logs in
+   by key at 10.3.4.168, and `ip -4 -br addr` lists 10.3.4.168/24 and 10.3.4.50/24. Then
+   `kill "$(cat /root/rehearse/vm/iso.pid)"`.

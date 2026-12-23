@@ -1,4 +1,4 @@
-# host: the tower's own NixOS (otium ADR §13), the machine under the product: sshd, Hoppy's wg0, Tailscale,
+# host: the tower's own NixOS (otium ADR §13), the machine under the product: sshd, Hoppy's wg0,
 # docker, kvm and the GitLab runners. It also builds the kexec installer that reinstalls the tower, and the
 # recovery ISO for when it can't boot.
 {

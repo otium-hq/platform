@@ -1,7 +1,7 @@
 # host
 
-The tower's own NixOS (otium ADR §13): sshd on 8922 by key only, Hoppy's wg0 (its public IPv4 and default
-route), Tailscale onto the house, docker, kvm and the GitLab runners, plus a root password for the BMC console. `flake.nix` also builds the kexec
+The tower's own NixOS (otium ADR §13): sshd on 8922 by key only, Hoppy's wg0 (its public IPv4, default
+route and only way in), docker, kvm and the GitLab runners, plus a root password for the BMC console. `flake.nix` also builds the kexec
 installer that reinstalls the tower, and nixvm, the NixOS build box that runs on the tower until the wipe.
 
 ## Check

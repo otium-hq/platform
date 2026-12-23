@@ -1,6 +1,6 @@
-# The tower's own NixOS, under the product: SSH on its port by key only, Hoppy's wg0, Tailscale onto the house
-# LAN, docker and kvm for CI and the home's containers, the GitLab runners, F-Droid's publish, and zsh with
-# oh-my-zsh for admin and the runner. Disks and boot are in tower-hardware.nix.
+# The tower's own NixOS, under the product: SSH on its port by key only, Hoppy's wg0 as the only way in and out,
+# docker and kvm for CI and the home's containers, the GitLab runners, F-Droid's publish, and zsh with oh-my-zsh
+# for admin and the runner. Disks and boot are in tower-hardware.nix.
 { pkgs, ... }:
 let
   cfg = import ./cfg.nix;
@@ -67,12 +67,6 @@ in
   # Reason: admin has no password; its SSH key is the only way in
   security.sudo.wheelNeedsPassword = false;
   services.fail2ban.enable = true;
-
-  services.tailscale = {
-    enable = true;
-    # Reason: the tower reaches the house LAN through the router's subnet route (tailscale up --accept-routes)
-    useRoutingFeatures = "client";
-  };
 
   virtualisation.docker = {
     enable = true;
