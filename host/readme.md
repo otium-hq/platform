@@ -18,7 +18,7 @@ nix flake check ./host   # tests/wg0.nix and tests/tower.nix
 
 Kexec into an installer that keeps wg0 up, so SSH survives. Then disko, the restore tree, nixos-install.
 Rehearsed end to end on a copy of the tower's Debian with its exact disk layout: SSH back from the installer in
-32–62 s, nixos-install 12 min, SSH back after the reboot in 28 s.
+32–72 s, nixos-install 12–21 min, SSH back after the reboot in 28–43 s.
 
 ```plantuml
 @startuml
@@ -57,7 +57,8 @@ Nothing starts until every one holds.
 2. fdroid.otium.run serves from CloudFront, not the tower.
 3. The 12-20 backup opens: `host/restore.sh` unpacks it into a fresh dir. A fresh `host/backup.sh` on the day
    captures anything newer on the keep list.
-4. The kexec tarball and both backup archives are on the laptop. nixvm dies with the wipe.
+4. The kexec tarball (`nix build ./host#kexec` on nixvm) is in the laptop's platform checkout, and both backup
+   archives are on the laptop. nixvm dies with the wipe.
 5. BMC: logged in, and an ISO mounts over virtual media through the path we'd use with the tower down, not
    through the tower. The recovery ISO is ready (see Open).
 6. This runbook ran literally against the rehearsal VM, start to finish.
@@ -74,43 +75,44 @@ The owner says go before step 1 (kexec) and again before step 3 (disko): both ar
 Run from the laptop, in the platform checkout. `T` is the tower over Hoppy's wg0: the same address throughout.
 
 ```sh
-T='ssh -o BatchMode=yes -i ~/sb-mac.pem -p 8922'
+T() { ssh -o BatchMode=yes -i ~/sb-mac.pem -p 8922 "$@"; }   # a function, so zsh runs it too
 B=~/tower-backup                         # backup.sh's dest dir
 # no new job from here on: rom's nightly (08:00 UTC, builds for hours) and today's six runners paused in GitLab;
 # fsenergy and agent-framework, then cfg.nix's four. Each prints "paused":true
 glab api -X PUT projects/otium-hq%2From/pipeline_schedules/4637181 -f active=false | grep -o '"active":[a-z]*'
 for r in 46119506 49360397 52215890 52646270 54774255 55886176; do
   glab api -X PUT runners/$r -f paused=true | grep -o '"paused":[a-z]*'; done
-$T admin@173.211.12.43 '! pgrep -P "$(pgrep -o -x gitlab-runner)"'   # no job running: each is gitlab-runner's child
+T admin@173.211.12.43 '! pgrep -P "$(pgrep -o -x gitlab-runner)"'   # no job running: each is gitlab-runner's child
 host/backup.sh "$B"                      # on the day; writes tower-<ts> and work-<ts> plus .sha256
-host/restore.sh "$B"/tower-<ts>.tar.gz ~/tower-tree   # also hashes TOWER_ROOT_PASSWORD into etc/root-password.hash
+A=$(ls -t "$B"/tower-*.tar.gz | head -1)  # the tower archive it just wrote
+host/restore.sh "$A" ~/tower-tree   # also hashes TOWER_ROOT_PASSWORD into etc/root-password.hash
 ```
 
 1. Kexec. The installer gets admin's authorized key as root's, Debian's SSH host keys and wg0's key, so the same
    `known_hosts` entry still matches.
    ```sh
-   $T admin@173.211.12.43 'sudo tar -C /root -xzf - && sudo /root/kexec/run' < nixos-kexec-installer-x86_64-linux.tar.gz
-   until $T -o ConnectTimeout=5 root@173.211.12.43 'grep -q Zokor /etc/os-release'; do sleep 10; done
+   T admin@173.211.12.43 'sudo tar -C /root -xzf - && sudo /root/kexec/run' < nixos-kexec-installer-x86_64-linux.tar.gz
+   until T -o ConnectTimeout=5 root@173.211.12.43 'grep -q Zokor /etc/os-release'; do sleep 10; done
    ```
    Never stop wg-quick-wg0 in the installer. It carries SSH and the default route.
-2. Copy host/ in: `tar -cf - host | $T root@173.211.12.43 'tar -C /root -xf -'`
+2. Copy host/ in: `tar -cf - host | T root@173.211.12.43 'tar -C /root -xf -'`
 3. Disko. This erases both NVMe drives.
    ```sh
-   $T root@173.211.12.43 '"$(nix build --no-link --print-out-paths /root/host#nixosConfigurations.tower.config.system.build.diskoScript)"'
-   $T root@173.211.12.43 'lsblk -o NAME,SIZE,FSTYPE,MOUNTPOINTS; findmnt /mnt/boot'   # vfat on /mnt/boot
+   T root@173.211.12.43 '"$(nix build --no-link --print-out-paths /root/host#nixosConfigurations.tower.config.system.build.diskoScript)"'
+   T root@173.211.12.43 'lsblk -o NAME,SIZE,FSTYPE,MOUNTPOINTS; findmnt /mnt/boot'   # vfat on /mnt/boot
    ```
-4. Restore tree: `tar -C ~/tower-tree -cf - . | $T root@173.211.12.43 'tar -C /mnt --no-same-owner --no-overwrite-dir -xf -'`
+4. Restore tree: `tar -C ~/tower-tree -cf - . | T root@173.211.12.43 'tar -C /mnt --no-same-owner --no-overwrite-dir -xf -'`
 5. Install. It's done when the log ends with `installation finished!`.
    ```sh
-   $T root@173.211.12.43 'nohup nixos-install --flake /root/host#tower --no-root-passwd > /root/install.log 2>&1 &'
-   while $T root@173.211.12.43 'pgrep -f nixos-install >/dev/null'; do sleep 60; done
-   $T root@173.211.12.43 'tail -1 /root/install.log'
+   T root@173.211.12.43 'nohup nixos-install --flake /root/host#tower --no-root-passwd > /root/install.log 2>&1 &'
+   while T root@173.211.12.43 'pgrep -f "[n]ixos-install" >/dev/null'; do sleep 60; done   # [n]: never matches this check's own shell
+   T root@173.211.12.43 'tail -1 /root/install.log'
    ```
-6. New host key, made here so its fingerprint arrives over an SSH session we already trust (not rehearsed):
+6. New host key, made here so its fingerprint arrives over an SSH session we already trust:
    ```sh
-   $T root@173.211.12.43 'ssh-keygen -q -t ed25519 -N "" -f /mnt/etc/ssh/ssh_host_ed25519_key && ssh-keygen -lf /mnt/etc/ssh/ssh_host_ed25519_key.pub'
+   T root@173.211.12.43 'ssh-keygen -q -t ed25519 -N "" -f /mnt/etc/ssh/ssh_host_ed25519_key && ssh-keygen -lf /mnt/etc/ssh/ssh_host_ed25519_key.pub'
    ```
-7. Reboot: `$T root@173.211.12.43 reboot`. Then `ssh-keygen -R '[173.211.12.43]:8922'`, and on the first login
+7. Reboot: `T root@173.211.12.43 reboot`. Then `ssh-keygen -R '[173.211.12.43]:8922'`, and on the first login
    as admin accept only the fingerprint from step 6.
 
 ### Checks, in order
@@ -123,15 +125,15 @@ host/restore.sh "$B"/tower-<ts>.tar.gz ~/tower-tree   # also hashes TOWER_ROOT_P
 5. Restored files: `/etc/environment` (root, 0600) without PATH, JAVA_HOME, ANDROID_HOME or ANDROID_SDK_ROOT;
    `/srv/fdroid` whole; `/opt/arcnode/arcnode-ems-release.keystore` and `~gitlab-runner/.ssh` the runner's;
    `/srv/rom/keys` the runner's with `keys.mk`, dir 0700, the 90 `*.pk8` 0600 and the rest 0644.
-6. Runners (not rehearsed), each reusing its glrt- token from the backup. The runner starts only once every
-   name in `cfg.nix` has its file, so write them together:
+6. Runners, each reusing its glrt- token from the backup (GitLab's check of the tokens is unrehearsed). Until
+   every name in `cfg.nix` has its file, the runner shows as failed; write them together, then restart it:
    ```sh
    for n in engineering-with-ai otium otium-hq arcnode; do
-     tar -xzOf "$B"/tower-<ts>.tar.gz etc/gitlab-runner/config.toml \
+     tar -xzOf "$A" etc/gitlab-runner/config.toml \
        | awk -v n="$n" '$1=="name"{m=($3=="\""n"\"")} m && $1=="token"{gsub(/"/,"",$3); print "CI_SERVER_URL=https://gitlab.com"; print "CI_SERVER_TOKEN=" $3}' \
-       | $T admin@173.211.12.43 "sudo install -D -m 600 /dev/stdin /etc/gitlab-runner/$n.env"
+       | T admin@173.211.12.43 "sudo install -D -m 600 /dev/stdin /etc/gitlab-runner/$n.env"
    done
-   $T admin@173.211.12.43 'sudo grep -c "^CI_SERVER_TOKEN=glrt-" /etc/gitlab-runner/*.env; sudo systemctl restart gitlab-runner'
+   T admin@173.211.12.43 'sudo grep -c "^CI_SERVER_TOKEN=glrt-" /etc/gitlab-runner/*.env; sudo systemctl restart gitlab-runner'
    ```
    Each file counts 1. The tokens keep their runner IDs, still paused: unpause cfg.nix's four
    (`for r in 52215890 52646270 54774255 55886176; do glab api -X PUT runners/$r -f paused=false; done`).
@@ -146,6 +148,9 @@ host/restore.sh "$B"/tower-<ts>.tar.gz ~/tower-tree   # also hashes TOWER_ROOT_P
 1. As gitlab-runner (`ssh -p 8922 gitlab-runner@173.211.12.43`), what today's runner was given by hand, each
    followed by its check:
    ```sh
+   # today's default toolchain first: on a fresh rustup, the first toolchain installed becomes the default
+   rustup default 1.98.1
+   rustup default | grep -q '^1.98.1'
    # nightly's rust-src, for the ESP32 repos' std builds
    rustup toolchain install nightly --component rust-src
    rustup component list --installed --toolchain nightly | grep -x rust-src
