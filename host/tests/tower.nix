@@ -89,11 +89,15 @@ in
         job = tower.succeed("systemd-run --wait --pipe --quiet --uid=gitlab-runner --gid=gitlab-runner bash -l -c 'docker info >/dev/null && echo job-ok'")
         assert job.strip() == "job-ok", job
         # Reason: what today's Debian runner has and the repos' jobs call
-        tools = "cargo rustup pipx semgrep kicad-cli gmsh ccx ngspice rsvg-convert aws kubectl gradle cmake qemu-system-x86_64 xorriso"
-        missing = tower.succeed("systemd-run --wait --pipe --quiet --uid=gitlab-runner --gid=gitlab-runner bash -l -c 'for t in " + tools + "; do command -v $t >/dev/null || echo $t; done'")
+        tools = "cargo rustup pipx semgrep kicad-cli gmsh ccx ngspice rsvg-convert aws kubectl gradle cmake qemu-system-x86_64 xorriso cargo-cmd cargo-audit cargo-nextest cargo-tarpaulin cargo-udeps probe-rs"
+        # Reason: the ESP32-C3 on the tower's USB is flashed over JTAG (the udev rule) and read over serial (dialout)
+        board = "id -nG gitlab-runner | grep -qw dialout || echo dialout; grep -rqs 303a /etc/udev/rules.d/ || echo esp32-udev"
+        missing = tower.succeed("systemd-run --wait --pipe --quiet --uid=gitlab-runner --gid=gitlab-runner bash -l -c 'for t in " + tools + "; do command -v $t >/dev/null || echo $t; done; " + board + "'")
         assert missing.strip() == "", "missing: " + missing
         tower.succeed("id -nG gitlab-runner | grep -qw kvm")
         tower.succeed("systemctl show -p Environment gitlab-runner | grep -q 'ANDROID_HOME=.*JAVA_HOME=\\|JAVA_HOME=.*ANDROID_HOME='")
+        # Reason: SKiDL looks parts up through its default tool, KiCad 9, whose libraries come only from this variable
+        tower.succeed("d=$(systemctl show -p Environment gitlab-runner | grep -o 'KICAD9_SYMBOL_DIR=[^ ]*' | cut -d= -f2); test -f \"$d/Device.kicad_sym\"")
         tower.succeed("stat -c %U /srv/rom | grep -qx gitlab-runner")
 
     with subtest("jobs see /etc/environment, and restored files become the runner's"):

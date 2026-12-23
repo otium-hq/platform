@@ -24,7 +24,7 @@ in
       Group = "gitlab-runner";
       # Reason: every job sees the owner's passwords, as on Debian: edit /etc/environment, restart the runner.
       # NixOS doesn't write that file (its PAM reads /etc/pam/environment). Its values beat the unit's own, so
-      # PATH, JAVA_HOME, ANDROID_HOME and ANDROID_SDK_ROOT stay out of it
+      # PATH and toolset.nix's env names stay out of it
       EnvironmentFile = "/etc/environment";
     };
   };
@@ -32,7 +32,7 @@ in
   users.users.gitlab-runner = {
     isSystemUser = true;
     group = "gitlab-runner";
-    extraGroups = [ "docker" "kvm" ];
+    extraGroups = [ "docker" "kvm" "dialout" ];
     home = "/var/lib/gitlab-runner";
     createHome = true;
     shell = pkgs.zsh;
@@ -61,6 +61,11 @@ in
   };
   # Reason: uv's Pythons, Gradle's aapt2, rustup's toolchains and Playwright's Chromium are built for a standard
   # Linux loader, which NixOS lacks
+  # Reason: the ESP32-C3 plugged into the tower is flashed and probed over its USB JTAG unit by the Rust repos'
+  # hardware-in-loop jobs; its serial side is the dialout group's
+  services.udev.extraRules = ''
+    SUBSYSTEM=="usb", ATTR{idVendor}=="303a", ATTR{idProduct}=="1001", MODE="0666"
+  '';
   programs.nix-ld = { enable = true; libraries = toolset.ldLibraries; };
   nixpkgs.config = { allowUnfree = true; android_sdk.accept_license = true; };
 }

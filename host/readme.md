@@ -123,18 +123,30 @@ host/restore.sh "$B"/tower-<ts>.tar.gz ~/tower-tree   # also hashes TOWER_ROOT_P
    done
    $T admin@173.211.12.43 'sudo grep -c "^CI_SERVER_TOKEN=glrt-" /etc/gitlab-runner/*.env; sudo systemctl restart gitlab-runner'
    ```
-   Each file counts 1. Then a pipeline per repo goes green, engineering-with-ai and otium first, then arcnode,
-   then gate 1's skipped jobs.
+   Each file counts 1. Then the first pipelines, below.
 7. Tailscale: `sudo tailscale up --accept-routes`; the owner approves the login.
 8. F-Droid: `sudo systemctl start fdroid-publish` runs the restored publish.sh (an idempotent sync to S3);
    `systemctl show -p Result fdroid-publish` says `Result=success`. Then, from the laptop, `delivery/check.py`
    passes: it checks the signature and every APK hash as a phone would.
 
+### First pipelines, in order
+
+1. engineering-with-ai and otium, python-mcp-server before python-pydantic-ai in each group that has both:
+   pydantic-ai's tests run `uv run --project ../python-mcp-server`, the runner's own checkout of it.
+2. The owner-approved lines that only work here: no `export JAVA_HOME=` in java-spring-jpa, ems-der-control-api
+   and mock-derms-dispatch-api; `playwright install chromium`, without `--with-deps`, in typescript-react-web,
+   ems-hmi and platform-api. Each pipeline green.
+3. Boards. ESP32-C3: `lsusb` lists `303a:1001`, and as gitlab-runner `probe-rs list` finds it; then the check
+   jobs of rust-embassy and dlr-line-loading-sim. Pi: the healthcheck and hardware-in-loop steps of
+   dlr-rtu-firmware and python-circuitpython. nixvm has neither board.
+4. arcnode, then gate 1's skipped jobs and rom's kernel, node, boot-test and release jobs.
+
 ### Job passwords
 
 Every job sees `/etc/environment`, as on Debian. To add one: `sudoedit /etc/environment`, then
-`sudo systemctl restart gitlab-runner` while no job runs (a restart kills running jobs). Leave PATH, JAVA_HOME,
-ANDROID_HOME and ANDROID_SDK_ROOT out: they'd override the toolset's.
+`sudo systemctl restart gitlab-runner` while no job runs (a restart kills running jobs). Leave out PATH and the
+names in toolset.nix's `env` (JAVA_HOME, ANDROID_HOME, ANDROID_SDK_ROOT, KICAD9_SYMBOL_DIR): they'd override the
+toolset's.
 
 ### If it goes wrong
 
