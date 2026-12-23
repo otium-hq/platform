@@ -78,6 +78,10 @@ in
         # Reason: the shell executor runs each job as `bash -l` under the runner's own user, never its login shell
         job = tower.succeed("systemd-run --wait --pipe --quiet --uid=gitlab-runner --gid=gitlab-runner bash -l -c 'docker info >/dev/null && echo job-ok'")
         assert job.strip() == "job-ok", job
+        # Reason: what today's Debian runner has and the repos' jobs call
+        tools = "cargo rustup pipx semgrep kicad-cli gmsh ccx ngspice rsvg-convert aws kubectl gradle cmake qemu-system-x86_64 xorriso"
+        missing = tower.succeed("systemd-run --wait --pipe --quiet --uid=gitlab-runner --gid=gitlab-runner bash -l -c 'for t in " + tools + "; do command -v $t >/dev/null || echo $t; done'")
+        assert missing.strip() == "", "missing: " + missing
         tower.succeed("id -nG gitlab-runner | grep -qw kvm")
         tower.succeed("systemctl show -p Environment gitlab-runner | grep -q 'ANDROID_HOME=.*JAVA_HOME=\\|JAVA_HOME=.*ANDROID_HOME='")
         tower.succeed("stat -c %U /srv/rom | grep -qx gitlab-runner")
@@ -90,7 +94,8 @@ in
 
     with subtest("admin and the runner SSH in by key to zsh, oh-my-zsh and their own prompt"):
         lan.succeed("install -D -m 600 ${snakeOil.snakeOilPrivateKey} /root/.ssh/id_ecdsa")
-        ssh = "ssh -p 8922 -o BatchMode=yes -o StrictHostKeyChecking=no "
+        # Reason: -n, since the driver's shell reads its commands from the VM's console, which ssh would read too
+        ssh = "ssh -n -p 8922 -o BatchMode=yes -o StrictHostKeyChecking=no "
         tower.succeed("grep -q sb-mac /etc/ssh/authorized_keys.d/gitlab-runner")
         for user, home, emoji in [("admin", "/home/admin", "%2{⚡%} "), ("gitlab-runner", "/var/lib/gitlab-runner", "%2{🏃%}")]:
             tower.succeed("test -f " + home + "/.zshrc")

@@ -34,6 +34,9 @@ chmod 700 "$extra/var/lib/gitlab-runner/.ssh"
 chmod 600 "$extra/var/lib/gitlab-runner/.ssh/id_ed25519" "$extra/var/lib/gitlab-runner/.ssh/id_rsa"
 chmod 644 "$extra/var/lib/gitlab-runner/.gitconfig"
 
+# Reason: the tower's copy is 0777; the umask leaves it 0700, and a keystore needs no exec bit
+chmod 600 "$extra/opt/arcnode/arcnode-ems-release.keystore"
+
 # Reason: the runners' registrations stay in the archive; the NixOS runner writes its own config.toml
 rm -r "${extra:?}/etc/gitlab-runner"
 

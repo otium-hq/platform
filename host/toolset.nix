@@ -1,5 +1,7 @@
-# What OTIUM's CI jobs call on the tower's shell runner: uv (which downloads each repo's pinned Python),
-# node, JDK 21 and the Android SDK for the app repos, ansible for platform's own check, docker.
+# What the repos' CI jobs call on the tower's shell runner: uv (which downloads each repo's pinned Python),
+# node, JDK 21 and the Android SDK for the app repos, ansible for platform's own check, docker, rustup, the
+# simulation and EDA tools, and the libraries nix-ld gives downloaded binaries (uv's wheels, Playwright's
+# Chromium, rustup's toolchains).
 pkgs:
 let
   android = pkgs.androidenv.composeAndroidPackages {
@@ -19,8 +21,19 @@ in
     git git-lfs openssh curl wget jq rsync openssl
     gnumake gcc
     docker glab
-    uv python3 ansible nodejs_24 bun
-    jdk21 android.androidsdk
+    uv python3 ansible nodejs_24 bun pipx semgrep
+    jdk21 android.androidsdk gradle
+    rustup cmake
+    awscli2 kubectl
+    kicad-small gmsh calculix-ccx ngspice librsvg
+    qemu_kvm xorriso
+  ];
+  # Reason: bpy and VTK wheels want X11 and GL; Playwright's Chromium wants the GTK/NSS stack. nix-ld adds
+  # these to its own base set
+  ldLibraries = with pkgs; [
+    libx11 libxi libxfixes libxrender libxext libxcomposite libxdamage libxrandr libxcb libxkbcommon libxshmfence
+    libGL libgbm libdrm
+    glib nss nspr atk at-spi2-atk at-spi2-core cups dbus expat alsa-lib pango cairo
   ];
   env = rec {
     JAVA_HOME = pkgs.jdk21.home;

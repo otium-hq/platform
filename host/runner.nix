@@ -59,7 +59,8 @@ in
       done
     '';
   };
-  # Reason: uv's downloaded Pythons and Gradle's aapt2 are built for a standard Linux loader, which NixOS lacks
-  programs.nix-ld.enable = true;
+  # Reason: uv's Pythons, Gradle's aapt2, rustup's toolchains and Playwright's Chromium are built for a standard
+  # Linux loader, which NixOS lacks
+  programs.nix-ld = { enable = true; libraries = toolset.ldLibraries; };
   nixpkgs.config = { allowUnfree = true; android_sdk.accept_license = true; };
 }

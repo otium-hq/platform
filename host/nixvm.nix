@@ -17,7 +17,7 @@ in
   environment.systemPackages = toolset.packages;
   environment.variables = toolset.env;
   virtualisation.docker.enable = true;
-  programs.nix-ld.enable = true;
+  programs.nix-ld = { enable = true; libraries = toolset.ldLibraries; };
   nixpkgs.config = { allowUnfree = true; android_sdk.accept_license = true; };
   nix.settings = {
     experimental-features = [ "nix-command" "flakes" ];
