@@ -16,10 +16,14 @@ in its old LVM layout, sshd on 8922, wg0 with a throwaway key. Fresh disks every
      `TOWER_ROOT_PASSWORD` is a dummy, and the VM holds seed.sh's dummy keep and work files.
    - `systemctl stop wg-quick-wg0` in the installer before step 3, and on the new system after check 2: the
      throwaway key blackholes IPv4, and github.com has no IPv6. Never on the tower.
+   - After step 1, the installer's screen, as the BMC console would show it: on nixvm
+     `echo 'screendump /root/rehearse/vm/tty1.png -f png' | nix run github:NixOS/nixpkgs/278fc0985ac9e8660f513971a9192699f0b63dd1#socat -- - UNIX-CONNECT:/root/rehearse/vm/monitor.sock`;
+     tty1.png shows root logged in on tty1.
    - Step 7's first login accepts the new key by itself; compare
      `ssh-keygen -lF '[rehearsal.invalid]:8922' -f <env.sh's dir>/known_hosts` with step 6's fingerprint.
    - Dummy keys and tokens can't pass check 2's handshake, check 4's greeting, or check 6's runner start (GitLab
-     refuses the tokens). First pipelines 2–5 need the real runners and boards.
+     refuses the tokens). First pipelines 2–5 need the real runners and boards. The two nmap scans are skipped:
+     `rehearsal.invalid` is only an ssh name, and the VM answers only on its forwarded port.
 
    Anything else the text doesn't say: fix wipe.md, and note it.
 4. Stop the VM: `kill "$(cat /root/rehearse/vm/qemu.pid)"` on nixvm.

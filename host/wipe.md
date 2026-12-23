@@ -74,6 +74,7 @@ Run from the laptop, in the platform checkout. `T` is the tower over Hoppy's wg0
 ```sh
 T() { ssh -o BatchMode=yes -i ~/sb-mac.pem -p 8922 "$@"; }   # a function, so zsh runs it too
 B=~/otium-backups                        # backup.sh's dest dir, and the kexec tarball's
+nmap -Pn -sT -p- --open -T4 173.211.12.43 | grep /tcp   # today's open ports, for check 8
 # no new job from here on: rom's nightly (08:00 UTC, builds for hours) and today's six runners paused in GitLab;
 # fsenergy and agent-framework, then cfg.nix's four. Each prints "paused":true
 glab api -X PUT projects/otium-hq%2From/pipeline_schedules/4637181 -f active=false | grep -o '"active":[a-z]*'
@@ -143,6 +144,8 @@ T admin@173.211.12.43 'cd /srv/rom/zips/FP6 && sudo find . -type f -exec sha256s
 7. F-Droid: `sudo systemctl start fdroid-publish` runs the restored publish.sh (an idempotent sync to S3);
    `systemctl show -p Result fdroid-publish` says `Result=success`. Then, from the laptop, `delivery/check.py`
    passes: it checks the signature and every APK hash as a phone would.
+8. From outside, only SSH answers: from the laptop, `nmap -Pn -sT -p- --open -T4 173.211.12.43 | grep /tcp`
+   lists `8922/tcp` alone. Debian's saved rules haven't loaded since 25 Oct: compare with the scan before step 1.
 
 ## First pipelines, in order
 
