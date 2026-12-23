@@ -48,7 +48,8 @@
   ansible.builtin.assert:
     that: fdroid_index.json.packages[item].metadata.icon['en-US'].name.startswith('/' ~ item ~ '/en-US/icon')
     quiet: true
-  loop: "{{ fdroid.icons }}"
+  # Reason: an app keeps its icon here while it has no published APK
+  loop: "{{ fdroid.icons | intersect(fdroid_index.json.packages.keys() | list) }}"
 
 # Reason: the config and keystore sit beside repo/, so only repo/ may be served
 - name: The key and config aren't served

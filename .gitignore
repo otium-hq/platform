@@ -3,3 +3,4 @@ inventory.ini
 .collections
 .secrets.env
 secrets.env
+.terraform

@@ -48,11 +48,13 @@
     mode: "2775"
   tags: [fdroid]
 
-- name: Write the signing passwords for the publish service
+- name: Write the signing passwords and the bucket's key for the publish service
   ansible.builtin.copy:
     content: |
       FDROID_KEYSTORE_PASS={{ lookup('env', 'FDROID_KEYSTORE_PASS') }}
       FDROID_KEY_PASS={{ lookup('env', 'FDROID_KEY_PASS') }}
+      AWS_ACCESS_KEY_ID={{ lookup('env', 'FDROID_S3_ACCESS_KEY_ID') }}
+      AWS_SECRET_ACCESS_KEY={{ lookup('env', 'FDROID_S3_SECRET_ACCESS_KEY') }}
     dest: /etc/fdroid.env
     owner: root
     mode: "0600"
@@ -66,6 +68,7 @@
     dest: "{{ fdroid.dir }}/publish.sh"
     owner: root
     mode: "0755"
+  notify: Rebuild the F-Droid index
   tags: [fdroid]
 
 - name: Write the publish units

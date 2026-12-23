@@ -13,17 +13,19 @@ cloud gitlab
 rectangle "platform host" as host #line.dashed {
     rectangle gitlab_runner
     rectangle caddy
-    rectangle fdroid_repo
+    rectangle fdroid_publish
     rectangle update_server
 }
+storage "s3 + cloudfront" as delivery
 rectangle order_station #line.dashed
 collections phones
 collections home_servers
 
 gitlab -- gitlab_runner: jobs
-gitlab_runner -- fdroid_repo: APKs into the inbox
+gitlab_runner -- fdroid_publish: APKs into the inbox
+fdroid_publish -- delivery: the signed repo
 gitlab_runner -- update_server: signed releases
-caddy -- fdroid_repo: fdroid.otium.run
+phones -u- delivery: fdroid.otium.run
 caddy -- update_server: ota.otium.run
 phones -u- caddy: https
 home_servers -u- caddy: https
@@ -49,6 +51,8 @@ opt DGX Spark
 end
 order_station -> order_station: box and ship
 ```
+
+Delivery is in [`delivery/`](delivery/readme.md).
 
 ## Run
 
