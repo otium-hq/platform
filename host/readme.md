@@ -135,15 +135,22 @@ host/restore.sh "$B"/tower-<ts>.tar.gz ~/tower-tree   # also hashes TOWER_ROOT_P
 
 ### First pipelines, in order
 
-1. As gitlab-runner, the AVD the React Native repos' Detox tests boot, made as today's:
+1. As gitlab-runner (`ssh -p 8922 gitlab-runner@173.211.12.43`), what today's runner was given by hand, each
+   followed by its check:
    ```sh
+   # nightly's rust-src, for the ESP32 repos' std builds
+   rustup toolchain install nightly --component rust-src
+   rustup component list --installed --toolchain nightly | grep -x rust-src
+   # the AVD the React Native repos' Detox tests boot, as today's: pixel_6, 1536M, 6 GB data, no GPU
    echo no | $ANDROID_HOME/cmdline-tools/*/bin/avdmanager create avd -n Pixel_6_API_33 -d pixel_6 \
      -k 'system-images;android-33;google_apis_playstore;x86_64'
    sed -i -E 's/^hw.ramSize=.*/hw.ramSize=1536M/; s/^disk.dataPartition.size=.*/disk.dataPartition.size=6442450944/;
      s/^hw.gpu.enabled=.*/hw.gpu.enabled=no/' ~/.android/avd/Pixel_6_API_33.avd/config.ini
+   $ANDROID_HOME/emulator/emulator -list-avds | grep -x Pixel_6_API_33
    ```
-2. engineering-with-ai and otium, python-mcp-server before python-pydantic-ai in each group that has both:
-   pydantic-ai's tests run `uv run --project ../python-mcp-server`, the runner's own checkout of it.
+2. engineering-with-ai and otium. Siblings first, since some repos read another's checkout in the runner's builds
+   dir: python-mcp-server before python-pydantic-ai in each group that has both (`uv run --project
+   ../python-mcp-server`), and dlr-rtu-firmware before dlr-rtu-pcb (its notebook imports `../dlr-rtu-firmware`).
 3. The owner-approved lines that only work here: no `export JAVA_HOME=` in java-spring-jpa, ems-der-control-api
    and mock-derms-dispatch-api; `playwright install chromium`, without `--with-deps`, in typescript-react-web,
    ems-hmi and platform-api. Each pipeline green.
@@ -156,8 +163,8 @@ host/restore.sh "$B"/tower-<ts>.tar.gz ~/tower-tree   # also hashes TOWER_ROOT_P
 
 Every job sees `/etc/environment`, as on Debian. To add one: `sudoedit /etc/environment`, then
 `sudo systemctl restart gitlab-runner` while no job runs (a restart kills running jobs). Leave out PATH and the
-names in toolset.nix's `env` (JAVA_HOME, ANDROID_HOME, ANDROID_SDK_ROOT, KICAD9_SYMBOL_DIR): they'd override the
-toolset's.
+names in toolset.nix's `env` (JAVA_HOME, ANDROID_HOME, ANDROID_SDK_ROOT, PKG_CONFIG_PATH, KICAD9_SYMBOL_DIR):
+they'd override the toolset's.
 
 ### If it goes wrong
 

@@ -22,7 +22,7 @@ in
     bash coreutils findutils gnugrep gnused gawk diffutils patch which file procps
     gnutar gzip xz zstd zip unzip
     git git-lfs openssh curl wget jq rsync openssl
-    gnumake gcc
+    gnumake gcc pkg-config
     docker glab
     uv python3 ansible nodejs_24 bun pipx semgrep
     jdk21 android.androidsdk gradle
@@ -43,6 +43,10 @@ in
     JAVA_HOME = pkgs.jdk21.home;
     ANDROID_HOME = "${android.androidsdk}/libexec/android-sdk";
     ANDROID_SDK_ROOT = ANDROID_HOME;
+    # Reason: Debian's -dev packages, which Rust build scripts (openssl-sys) and Python source builds find
+    # (each in lib/pkgconfig or share/pkgconfig: zlib uses the latter)
+    PKG_CONFIG_PATH = with pkgs.lib; concatMapStringsSep ":" (p: "${getDev p}/lib/pkgconfig:${getDev p}/share/pkgconfig")
+      (with pkgs; [ openssl systemd libpq sqlite zlib libffi ]);
     # Reason: SKiDL looks parts up through its default tool, KiCad 9, which finds the libraries only here
     KICAD9_SYMBOL_DIR = "${pkgs.kicad-small.passthru.libraries.symbols}/share/kicad/symbols";
   };

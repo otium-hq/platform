@@ -102,6 +102,9 @@ in
         tower.succeed("systemctl show -p Environment gitlab-runner | grep -q 'ANDROID_HOME=.*JAVA_HOME=\\|JAVA_HOME=.*ANDROID_HOME='")
         # Reason: SKiDL looks parts up through its default tool, KiCad 9, whose libraries come only from this variable
         tower.succeed("d=$(systemctl show -p Environment gitlab-runner | grep -o 'KICAD9_SYMBOL_DIR=[^ ]*' | cut -d= -f2); test -f \"$d/Device.kicad_sym\"")
+        # Reason: Rust build scripts and Python source builds find system libraries through pkg-config, where today's
+        # runner has Debian's -dev packages
+        tower.succeed("d=$(systemctl show -p Environment gitlab-runner | grep -o 'PKG_CONFIG_PATH=[^ ]*' | cut -d= -f2); systemd-run --wait --pipe --quiet --uid=gitlab-runner --gid=gitlab-runner -E PKG_CONFIG_PATH=$d bash -l -c 'pkg-config --exists openssl libudev libpq sqlite3 zlib libffi'")
         # Reason: the React Native repos' Detox tests boot an AVD of the API 33 Play image on the SDK's emulator
         tower.succeed("d=$(systemctl show -p Environment gitlab-runner | grep -o 'ANDROID_HOME=[^ ]*' | cut -d= -f2); test -x \"$d/emulator/emulator\" && test -d \"$d/system-images/android-33/google_apis_playstore/x86_64\"")
         tower.succeed("stat -c %U /srv/rom | grep -qx gitlab-runner")
