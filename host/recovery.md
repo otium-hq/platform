@@ -33,36 +33,46 @@ The laptop's ipmitool (`sudo pacman -S ipmitool`) drives the BMC over lanplus. W
 (`set -a; . ~/.secrets.env; set +a`), `-E` takes the password from the environment, never the command line:
 ```sh
 I() { IPMI_PASSWORD="$TOWER_BMC_PASSWORD" ipmitool -I lanplus -H 10.3.4.101 -U "$TOWER_BMC_USER" -E "$@"; }
+I chassis power status                    # "Chassis Power is off" once a poweroff has finished
 I chassis bootparam get 5                 # the next boot: "No override" unless set
 I chassis bootdev cdrom options=efiboot   # the next boot only, from the virtual CD; the tower boots UEFI
+I chassis power on
 I chassis power cycle                     # a hung tower
 ```
-Set the next boot right before the restart: a BMC may drop it after 60 s (IPMI spec).
+Set the next boot with the tower off, right before `I chassis power on`: the BMC drops it if no power-on or reset
+follows within 60 s (IPMI spec), and Debian takes 70 s to power off cleanly.
 
 ## The BMC test (gate 5)
 
 1. `I chassis bootparam get 5` answers.
 2. `https://10.3.4.101` in the laptop's browser, `TOWER_BMC_USER`. Its firmware is never updated.
 3. Remote Control, the HTML5 console: the tower's text console is on the BMC's own graphics. CD Image: Browse File,
-   `~/tower-iso/tower-recovery-*.iso`, Start Media. It streams from the laptop's browser through Tailscale; its
-   read speed sets how long the ISO takes to boot. The running Debian sees it, no reboot:
-   `T admin@173.211.12.43 'lsblk -S -o NAME,TRAN,VENDOR,MODEL'` lists a USB CD-ROM, and
+   `~/tower-iso/tower-recovery-*.iso`, Start Media. The BMC closes an idle console, and later the web login: sign
+   in again right before Start Media. It streams from the laptop's browser through Tailscale at about 400 KiB/s,
+   bound by each request's round trip (65 ms), with a stall of 30 s or more every few minutes. The running Debian
+   sees it, no reboot: `T admin@173.211.12.43 'lsblk -S -o NAME,TRAN,VENDOR,MODEL'` lists a USB CD-ROM, and
    `T admin@173.211.12.43 'sudo dd if=/dev/sr0 of=/dev/null bs=1M count=256 iflag=direct'` (lsblk's name) its speed.
 4. Stop Media.
-5. One restart into the ISO and back, with the owner's yes and no CI job running (it stops nixvm): Start Media,
-   `I chassis bootdev cdrom options=efiboot`, `T admin@173.211.12.43 'sudo systemctl reboot'`. It answers at
-   `T root@10.3.4.168`: `lsblk` only, nothing mounted. Stop Media, `T root@10.3.4.168 reboot`, and Debian answers
-   on 8922 again.
+5. One restart into the ISO and back, with the owner's yes, the runners paused and no CI job running, nixvm shut
+   down first. Start Media, `T admin@173.211.12.43 'sudo systemctl poweroff'`, `I chassis power status` until
+   off, `I chassis bootdev cdrom options=efiboot`, `I chassis power on`. It answers at `T root@10.3.4.168` about
+   11 min later (firmware 45 s, GRUB over the CD 2 min, initrd 1.5 min, userspace 5 min; 225 MB read): `lsblk`
+   only, nothing mounted. Back: `T root@10.3.4.168 poweroff`, Stop Media once off, `I chassis bootparam get 5`
+   says "No override", `I chassis power on`, and Debian answers on 8922 a minute later.
 
-Our ISO answers as root by admin's key on 8922 at 10.3.4.168, fixed next to DHCP's address, with flakes on and
-nouveau off. Upstream's minimal one in `~/tower-iso` is the spare: console only, `sudo -i`, and
+Debian after any restart: postgres and redis bind docker0's 172.17.0.1, which doesn't exist yet when they start,
+and the GPU containers start before their CDI spec. Then
+`T admin@173.211.12.43 'sudo systemctl restart postgresql@15-main redis-server && sudo docker start comfyui-comfyui-1 speech-calls-1'`.
+
+Our ISO answers as root by admin's key on 8922 at 10.3.4.168, fixed next to DHCP's address: the router's leases
+follow the client ID, so DHCP gives the ISO 10.3.4.187, not Debian's .168. Flakes on, nouveau off. Upstream's minimal one in `~/tower-iso` is the spare: console only, `sudo -i`, and
 `--extra-experimental-features 'nix-command flakes'` on each nix call.
 
 ## When it goes wrong
 
 Kexec, disko and the reboot are the points of no return, and each fallback needs the BMC console and the recovery
-ISO. Booting the ISO: Start Media, `I chassis bootdev cdrom options=efiboot`, `I chassis power cycle`. It answers
-at its fixed LAN address through Rob's computer: `T root@10.3.4.168`.
+ISO. Booting the ISO: Start Media, `I chassis bootdev cdrom options=efiboot`, `I chassis power cycle` within the
+minute. It answers about 11 min later at its fixed LAN address through Rob's computer: `T root@10.3.4.168`.
 
 | After | If | Do |
 |---|---|---|
