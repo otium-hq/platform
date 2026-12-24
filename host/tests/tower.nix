@@ -1,9 +1,10 @@
 # The tower's own services, in a VM: SSH only on its port and only by key, nothing else open to the LAN,
 # containers reach the tower's public address past wg-quick's guard, traffic into the tunnel gets its MSS
-# clamped, the runner user has docker, kvm and the toolset, jobs see /etc/environment and restored files become
-# the runner's, an APK a job drops runs the F-Droid publish, admin and the runner SSH in by key to zsh with
-# oh-my-zsh and their own prompt, and root's password works on the console but never over SSH. Disks and boot
-# are the real tower's alone (tower-hardware.nix). Keys and the password here are throwaway test values.
+# clamped, the runner takes eight jobs at once and its user has docker, kvm and the toolset, jobs see
+# /etc/environment and restored files become the runner's, an APK a job drops runs the F-Droid publish, admin
+# and the runner SSH in by key to zsh with oh-my-zsh and their own prompt, and root's password works on the
+# console but never over SSH. Disks and boot are the real tower's alone (tower-hardware.nix). Keys and the
+# password here are throwaway test values.
 { hostPkgs, ... }:
 let
   probe = hostPkgs.dockerTools.buildImage {
@@ -51,6 +52,7 @@ in
         install -m 600 /dev/null /srv/fdroid/keystore.p12
         install -m 600 /dev/null /srv/fdroid/repo/old.apk
         echo FDROID_KEYSTORE_PASS=probe > /etc/fdroid.env && chmod 600 /etc/fdroid.env
+        install -m 600 /dev/null /etc/environment
         # Reason: a stand-in for backend-engineer-1's publish.sh, reporting what it runs with
         printf '%s\n' '#!/bin/sh' 'set -eu' 'mv inbox/*.apk repo/' \
           '{ id -un; command -v fdroid s3cmd java; ls "$ANDROID_HOME"/build-tools/*/apksigner | head -1; echo "pass=$FDROID_KEYSTORE_PASS"; } > repo/publish.out' \
@@ -115,6 +117,10 @@ in
         # Reason: the React Native repos' Detox tests boot an AVD of the API 33 Play image on the SDK's emulator
         tower.succeed("d=$(systemctl show -p Environment gitlab-runner | grep -o 'ANDROID_HOME=[^ ]*' | cut -d= -f2); test -x \"$d/emulator/emulator\" && test -d \"$d/system-images/android-33/google_apis_playstore/x86_64\"")
         tower.succeed("stat -c %U /srv/rom | grep -qx gitlab-runner")
+
+    with subtest("the runner takes eight jobs at once, as today's"):
+        # Reason: gitlab-runner's own default is one; the unit writes the global section before it reads any token
+        tower.wait_until_succeeds("grep -qx 'concurrent = 8' /var/lib/gitlab-runner/.gitlab-runner/config.toml", timeout=60)
 
     with subtest("jobs see /etc/environment, and restored files become the runner's"):
         tower.succeed("systemctl show -p EnvironmentFiles gitlab-runner | grep -q '/etc/environment '")

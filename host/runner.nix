@@ -8,6 +8,8 @@ in
 {
   services.gitlab-runner = {
     enable = true;
+    # Reason: gitlab-runner's own default runs one job at a time across all runners; today's Debian one takes 8
+    settings.concurrent = 8;
     extraPackages = toolset.packages;
     services = lib.genAttrs cfg.runners (name: {
       executor = "shell";
