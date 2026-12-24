@@ -33,6 +33,10 @@ mkdir -p /etc/gitlab-runner
 mkdir -p /srv/rom/keys
 echo 'PRODUCT_DEFAULT_DEV_CERTIFICATE := dummy' > /srv/rom/keys/keys.mk
 for k in platform shared media; do echo dummy > /srv/rom/keys/$k.pk8; echo dummy > /srv/rom/keys/$k.x509.pem; done
+# Reason: rom's FP6 build as on the tower: root's, 0644 but for one image at 0600
+mkdir -p /srv/rom/zips/FP6
+for f in FP6.zip FP6.zip.sha256sum FP6-boot.img; do echo dummy > /srv/rom/zips/FP6/lineage-24.0-20261201-UNOFFICIAL-$f; done
+install -m 600 /dev/null /srv/rom/zips/FP6/lineage-24.0-20261201-UNOFFICIAL-FP6-super_empty.img
 
 # work list
 mkdir -p /opt/content-creation /etc/caddy/sites /srv/backups
@@ -44,6 +48,20 @@ printf '[Unit]\nDescription=dummy\n' > /etc/systemd/system/fdroid-publish.servic
 printf '[Unit]\nDescription=dummy\n' > /etc/systemd/system/fdroid-publish.path
 echo '# dummy' > /etc/caddy/sites/fdroid.caddy
 echo dummy > /srv/backups/dummy
+for d in var/lib/neo4j/data home/dev/claude-arcnode-docs srv/otium/assets/avatars root/quarantine/postmaster data/minio \
+  srv/comfyui/storage/ComfyUI/output srv/comfyui/storage/ComfyUI/user; do mkdir -p /$d; echo dummy > /$d/dummy; done
+mkdir -p /var/spool/cron/crontabs && echo '# dummy' > /var/spool/cron/crontabs/root
+# Reason: the host's own databases. PostgreSQL is Debian's, with one database of ours, so backup.sh checks a real
+# pg_dumpall; MongoDB isn't in Debian, so its two tools are stand-ins that list and dump one database
+DEBIAN_FRONTEND=noninteractive apt-get install -y -q postgresql > /dev/null
+runuser -u postgres -- createdb rehearsal
+printf '#!/bin/sh\nprintf "admin\\nconfig\\nlocal\\nrehearsal\\n"\n' > /usr/local/bin/mongosh
+cat > /usr/local/bin/mongodump <<'MONGO'
+#!/bin/sh
+for a; do case $a in --out=*) d=${a#--out=};; esac; done
+mkdir -p "$d/admin" "$d/rehearsal" && echo dummy > "$d/admin/system.version.bson" && echo dummy > "$d/rehearsal/c.bson"
+MONGO
+chmod 755 /usr/local/bin/mongosh /usr/local/bin/mongodump
 as() { runuser -u "$1" -- env HOME="/home/$1" GIT_AUTHOR_NAME=r GIT_AUTHOR_EMAIL=r@example.invalid GIT_COMMITTER_NAME=r GIT_COMMITTER_EMAIL=r@example.invalid sh -c "$2"; }
 as admin 'mkdir -p ~/qwen && cd ~/qwen && git init -q && git commit -q --allow-empty -m init && echo u > untracked.txt'
 as admin 'mkdir -p ~/probe/pr && cd ~/probe/pr && git init -q && echo a > a && git add a && git commit -q -m a && echo b >> a && echo u > new.txt'
