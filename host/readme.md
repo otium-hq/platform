@@ -14,6 +14,21 @@ nix flake check ./host   # tests/wg0.nix and tests/tower.nix
 
 `tests/tower.nix` runs `tower.nix` without `tower-hardware.nix`, so no disks and no boot loader.
 
+## Deploy
+
+From a copy of host/ on the tower, while no job runs. A change that only needs a restart of services:
+`sudo nixos-rebuild switch --flake ./host#tower`. A change to the kernel, its modules or the boot boots once
+first, so a hang ends in a power cycle through the BMC and lands back on the running system:
+
+```sh
+old=$(bootctl status | sed -n 's/.*Current Entry: //p')
+sudo nixos-rebuild boot --flake ./host#tower
+new=$(sudo sed -n 's/^default //p' /boot/loader/loader.conf)   # /boot is root's alone
+sudo bootctl set-default "$old" && sudo bootctl set-oneshot "$new" && sudo systemctl reboot
+# back up: recovery.md's checks, then the new entry becomes the default again
+sudo bootctl set-default ""
+```
+
 ## Job passwords
 
 Every job sees `/etc/environment`. To add one: `sudoedit /etc/environment`, then
