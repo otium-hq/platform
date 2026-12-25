@@ -19,6 +19,8 @@ in
     "d /srv/fdroid/srclibs 0755 fdroid fdroid -"
     "d /srv/fdroid/tmp 0755 fdroid fdroid -"
     "d /srv/fdroid/rejected 0755 fdroid fdroid -"
+    # Reason: the restore brings fdroidserver's caches in tmp/ root-owned, and every publish rewrites them
+    "Z /srv/fdroid/tmp - fdroid fdroid -"
     "z /srv/fdroid/config.yml 0600 fdroid fdroid -"
     "z /srv/fdroid/keystore.p12 0600 fdroid fdroid -"
     "z /srv/fdroid/publish.sh 0755 root root -"

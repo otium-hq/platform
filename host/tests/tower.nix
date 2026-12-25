@@ -48,6 +48,9 @@ in
         install -d -m 755 /srv/rom/zips/FP6
         install -m 600 /dev/null /srv/rom/zips/FP6/lineage-FP6.zip
         install -d -m 755 /srv/fdroid/repo /srv/fdroid/metadata
+        # Reason: fdroidserver rewrites its APK cache on every publish
+        install -d -m 700 /srv/fdroid/tmp
+        install -m 600 /dev/null /srv/fdroid/tmp/apkcache.json
         install -m 600 /dev/null /srv/fdroid/config.yml
         install -m 600 /dev/null /srv/fdroid/keystore.p12
         install -m 600 /dev/null /srv/fdroid/repo/old.apk
@@ -140,7 +143,7 @@ in
         out = tower.succeed("cat /srv/fdroid/repo/publish.out").split()
         assert out[0] == "fdroid" and len(out) == 6 and out[5] == "pass=probe", out
         tower.succeed("test -f /srv/fdroid/repo/new.apk")
-        for f, owner in [("repo/old.apk", "fdroid 600"), ("config.yml", "fdroid 600"), ("keystore.p12", "fdroid 600"), ("publish.sh", "root 755"), ("srclibs", "fdroid 755"), ("tmp", "fdroid 755"), ("rejected", "fdroid 755")]:
+        for f, owner in [("repo/old.apk", "fdroid 600"), ("config.yml", "fdroid 600"), ("keystore.p12", "fdroid 600"), ("publish.sh", "root 755"), ("srclibs", "fdroid 755"), ("tmp", "fdroid 755"), ("tmp/apkcache.json", "fdroid 600"), ("rejected", "fdroid 755")]:
             tower.succeed("stat -c '%U %a' /srv/fdroid/" + f + " | grep -qx '" + owner + "'")
 
     with subtest("admin and the runner SSH in by key to zsh, oh-my-zsh and their own prompt"):
