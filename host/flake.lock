@@ -21,6 +21,27 @@
         "type": "github"
       }
     },
+    "homecloud": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798157857,
+        "narHash": "sha256-SIG7bLFrDrIwdrGed6/5vb+aAciuY9dUIuO31pjXGDs=",
+        "owner": "otium-hq",
+        "repo": "homecloud",
+        "rev": "2f48790074ba0c815aec9cba30f710e491fb6de2",
+        "type": "gitlab"
+      },
+      "original": {
+        "owner": "otium-hq",
+        "repo": "homecloud",
+        "rev": "2f48790074ba0c815aec9cba30f710e491fb6de2",
+        "type": "gitlab"
+      }
+    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1797719385,
@@ -40,6 +61,7 @@
     "root": {
       "inputs": {
         "disko": "disko",
+        "homecloud": "homecloud",
         "nixpkgs": "nixpkgs"
       }
     }

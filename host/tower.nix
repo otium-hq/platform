@@ -26,7 +26,7 @@ let
   '';
 in
 {
-  imports = [ ./wg0.nix ./runner.nix ./fdroid.nix ];
+  imports = [ ./wg0.nix ./runner.nix ./fdroid.nix ./limits.nix ];
 
   networking.hostName = "tower";
   time.timeZone = "America/Chicago";

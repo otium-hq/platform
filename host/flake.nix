@@ -5,15 +5,21 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
     disko = { url = "github:nix-community/disko/v1.13.0"; inputs.nixpkgs.follows = "nixpkgs"; };
+    homecloud = { url = "gitlab:otium-hq/homecloud/2f48790074ba0c815aec9cba30f710e491fb6de2"; inputs.nixpkgs.follows = "nixpkgs"; };
   };
 
-  outputs = { self, nixpkgs, disko, ... }:
+  outputs = { self, nixpkgs, disko, homecloud, ... }:
     let
       pkgs = nixpkgs.legacyPackages.x86_64-linux;
     in
     {
       checks.x86_64-linux.wg0 = pkgs.testers.runNixOSTest ./tests/wg0.nix;
       checks.x86_64-linux.tower = pkgs.testers.runNixOSTest ./tests/tower.nix;
+      # Reason: the home's VM mounts / with the real tower's options, which come from tower-hardware.nix and limits.nix
+      checks.x86_64-linux.home = pkgs.testers.runNixOSTest (import ./tests/home.nix {
+        inherit homecloud;
+        rootOptions = self.nixosConfigurations.tower.config.fileSystems."/".options;
+      });
 
       nixosConfigurations.tower = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
