@@ -54,6 +54,15 @@ CD 2 min, initrd 1.5 min, userspace 5 min). Back: `T root@10.3.4.168 poweroff`, 
 | An upgrade breaks it | BMC console: the previous generation in systemd-boot's menu |
 | It doesn't boot | Boot the ISO, copy host/ in (step 1 below), mount instead of disko, fix, rerun step 5, then step 7 |
 | The disks are gone | Boot the ISO and reinstall, below |
+| The BIOS settings are lost (CMOS cleared, F9, a new BIOS) | At the console, in BIOS setup, below |
+
+If the BIOS settings are ever lost, set these three, save, and boot. Then from SSH, `/dev/kvm` exists and
+`nix shell nixpkgs#ipmitool -c sudo ipmitool chassis status` says
+`Power Restore Policy : always-on`.
+- Advanced › CPU Configuration › SVM Mode: Enabled. Without it there's no KVM: no VM tests, no Android emulator.
+- Advanced › Chipset Configuration › Restore AC Power Loss: Power On, so the tower starts by itself after a
+  power cut.
+- Boot › Boot Option #1: Linux Boot Manager (systemd-boot on the 3.6T drive).
 
 Mount instead of disko, from the ISO:
 `T root@10.3.4.168 '"$(nix build --no-link --print-out-paths /root/host#nixosConfigurations.tower.config.system.build.mountScript)"'`
