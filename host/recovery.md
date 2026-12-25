@@ -123,5 +123,6 @@ Then check, in order:
    "is valid" in `journalctl -u gitlab-runner`.
 6. F-Droid: `sudo systemctl start fdroid-publish`, then `systemctl show -p Result fdroid-publish` says
    `Result=success`, and from the laptop `delivery/check.py` passes.
-7. From outside, only SSH answers: `nmap -Pn -sT -p- --open -T4 --max-retries 1 --min-rate 2000 173.211.12.43`
+7. GPUs: `docker run --rm --device nvidia.com/gpu=all ubuntu nvidia-smi -L` lists both RTX 3060s.
+8. From outside, only SSH answers: `nmap -Pn -sT -p- --open -T4 --max-retries 1 --min-rate 2000 173.211.12.43`
    lists `8922/tcp` alone.

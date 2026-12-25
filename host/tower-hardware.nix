@@ -1,6 +1,6 @@
 # The tower's hardware: ASRock Rack X470D4U (UEFI), Ryzen 9 3950X, two Intel i210 NICs (the LAN on enp36s0),
-# and two NVMe drives in one LVM volume group under an ext4 root. Its two RTX 3060s get no NVIDIA driver:
-# nothing on the tower uses a GPU. Only the real tower imports this; the VM test runs tower.nix alone.
+# two NVMe drives in one LVM volume group under an ext4 root, and two RTX 3060s for model tests, which containers
+# get by CDI. Only the real tower imports this; the VM test runs tower.nix alone.
 { ... }:
 let
   # Reason: by-id names carry the serial, so a disk can't swap places with the other between boots
@@ -19,6 +19,13 @@ in
 
   # Reason: ROM builds outgrow 62G of RAM at their peak; swap catches the peak, swappiness keeps it a last resort
   boot.kernel.sysctl."vm.swappiness" = 10;
+
+  # Reason: this only turns on NixOS's NVIDIA module, which also blacklists nouveau; no X server runs
+  services.xserver.videoDrivers = [ "nvidia" ];
+  # Reason: NVIDIA's open kernel module is their pick for Turing and newer; the 3060s are Ampere
+  hardware.nvidia.open = true;
+  # Reason: a container gets the GPUs with `docker run --device nvidia.com/gpu=all`; this also turns on Docker's CDI
+  hardware.nvidia-container-toolkit.enable = true;
 
   disko.devices = {
     disk.big = {
