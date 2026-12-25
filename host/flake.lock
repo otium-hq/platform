@@ -21,30 +21,6 @@
         "type": "github"
       }
     },
-    "nixos-images": {
-      "inputs": {
-        "nixos-stable": [
-          "nixpkgs"
-        ],
-        "nixos-unstable": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1796460012,
-        "narHash": "sha256-/71pv3SsGqkX9vTPHPZqbx+Ul3cPIlMA2npbQtVex/4=",
-        "owner": "nix-community",
-        "repo": "nixos-images",
-        "rev": "17ddcaa40d464ce6a86b6de815cf63bd45c2287a",
-        "type": "github"
-      },
-      "original": {
-        "owner": "nix-community",
-        "ref": "nixos-26.11",
-        "repo": "nixos-images",
-        "type": "github"
-      }
-    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1797719385,
@@ -64,7 +40,6 @@
     "root": {
       "inputs": {
         "disko": "disko",
-        "nixos-images": "nixos-images",
         "nixpkgs": "nixpkgs"
       }
     }

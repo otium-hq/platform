@@ -10,7 +10,7 @@ let
     includeNDK = true;
     ndkVersions = [ "26.1.10909125" ];
     cmakeVersions = [ "3.22.1" ];
-    # Reason: the React Native repos' Detox tests boot an AVD of this image, as today's runner does
+    # Reason: the React Native repos' Detox tests boot an AVD of this image
     includeEmulator = true;
     includeSystemImages = true;
     systemImageTypes = [ "google_apis_playstore" ];
@@ -43,7 +43,7 @@ in
     JAVA_HOME = pkgs.jdk21.home;
     ANDROID_HOME = "${android.androidsdk}/libexec/android-sdk";
     ANDROID_SDK_ROOT = ANDROID_HOME;
-    # Reason: Debian's -dev packages, which Rust build scripts (openssl-sys) and Python source builds find
+    # Reason: Rust build scripts (openssl-sys) and Python source builds find system libraries through pkg-config
     # (each in lib/pkgconfig or share/pkgconfig: zlib uses the latter)
     PKG_CONFIG_PATH = with pkgs.lib; concatMapStringsSep ":" (p: "${getDev p}/lib/pkgconfig:${getDev p}/share/pkgconfig")
       (with pkgs; [ openssl systemd libpq sqlite zlib libffi ]);

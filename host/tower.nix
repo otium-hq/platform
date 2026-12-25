@@ -61,7 +61,7 @@ in
   environment.localBinInPath = true;
   # Reason: an empty ~/.zshrc keeps zsh's new-user wizard away and leaves the owner a file of their own
   systemd.tmpfiles.rules = [ "f /home/admin/.zshrc 0644 admin users -" ];
-  # Reason: root's password is for the BMC console only; sshd takes no passwords and no root. restore.sh puts the
+  # Reason: root's password is for the BMC console only; sshd takes no passwords and no root. recovery.md puts the
   # hash on /mnt before nixos-install, so it's there when NixOS creates root
   users.users.root.hashedPasswordFile = "/etc/root-password.hash";
   # Reason: admin has no password; its SSH key is the only way in
@@ -72,8 +72,8 @@ in
     enable = true;
     # Reason: unused images stay a week, so a rollback still has its old tag
     autoPrune = { enable = true; flags = [ "--all" "--filter" "until=168h" ]; };
-    # Reason: today's runner uses the classic overlay2 store; Docker 29 defaults fresh installs to the containerd
-    # store, where a test's first pull of an image intermittently comes back ImageNotFound
+    # Reason: Docker 29 defaults fresh installs to the containerd store, where a test's first pull of an image
+    # intermittently comes back ImageNotFound
     daemon.settings.features.containerd-snapshotter = false;
   };
 

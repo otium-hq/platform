@@ -8,7 +8,7 @@ in
 {
   services.gitlab-runner = {
     enable = true;
-    # Reason: gitlab-runner's own default runs one job at a time across all runners; today's Debian one takes 8
+    # Reason: gitlab-runner's own default runs one job at a time across all runners; the tower takes 8
     settings.concurrent = 8;
     extraPackages = toolset.packages;
     services = lib.genAttrs cfg.runners (name: {
@@ -24,7 +24,7 @@ in
       DynamicUser = lib.mkForce false;
       User = "gitlab-runner";
       Group = "gitlab-runner";
-      # Reason: every job sees the owner's passwords, as on Debian: edit /etc/environment, restart the runner.
+      # Reason: every job sees the owner's passwords: edit /etc/environment, restart the runner (readme.md).
       # NixOS doesn't write that file (its PAM reads /etc/pam/environment). Its values beat the unit's own, so
       # PATH and toolset.nix's env names stay out of it
       EnvironmentFile = "/etc/environment";
@@ -51,7 +51,7 @@ in
     "d /srv/rom 0755 gitlab-runner gitlab-runner -"
     "f /var/lib/gitlab-runner/.zshrc 0644 gitlab-runner gitlab-runner -"
   ];
-  # Reason: restore.sh's files land root-owned, with their modes, before the install makes the runner.
+  # Reason: files copied back from a backup land root-owned, with their modes, before the install makes the runner.
   # tmpfiles can't hand them over: it refuses a root-owned path inside the runner's own home
   system.activationScripts.runnerRestored = {
     deps = [ "users" ];

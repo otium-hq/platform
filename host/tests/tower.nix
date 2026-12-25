@@ -12,7 +12,7 @@ let
     tag = "test";
     copyToRoot = [ hostPkgs.busybox ];
   };
-  # Reason: openssl passwd -6, as restore.sh hashes TOWER_ROOT_PASSWORD; the password is tower-test-password
+  # Reason: openssl passwd -6, as recovery.md hashes TOWER_ROOT_PASSWORD; the password is tower-test-password
   rootHash = "$6$GF1WXfxlxV6mAzAh$hopi7SXs4/wE22IRnkH3TV38CwCX8OCDxe2.zD/ROfs4/4e5qoUptPAIHbGWMsumnPmb3WoXvViCC7yCgZOIx0";
   snakeOil = import "${hostPkgs.path}/nixos/tests/ssh-keys.nix" hostPkgs;
 in
@@ -32,10 +32,10 @@ in
       virtualisation.diskSize = 8192;
       environment.systemPackages = [ pkgs.netcat pkgs.nftables ];
       environment.etc."wireguard/wg0.key" = { text = "eCm1VpKEZxqz1B/gCDYElah2GeM9iIRqNA/RWyaAc1E="; mode = "0400"; };
-      # Reason: the hash file exists before NixOS creates root, as on the real tower, where restore.sh's tree
-      # lands on /mnt before nixos-install; environment.etc would only arrive after users are made
+      # Reason: the hash file exists before NixOS creates root, as on the real tower, where recovery.md puts it on /mnt
+      # before nixos-install; environment.etc would only arrive after users are made
       system.activationScripts.rootHash.text = "install -m 600 ${pkgs.writeText "root.hash" rootHash} /etc/root-password.hash";
-      # Reason: restore.sh's runner files, root-owned and there before NixOS makes the runner, as on the tower
+      # Reason: the runner's files copied back from a backup, root-owned and there before NixOS makes the runner
       system.activationScripts.restoreTree.text = ''
         install -d -m 700 /var/lib/gitlab-runner/.ssh
         install -m 600 /dev/null /var/lib/gitlab-runner/.ssh/id_ed25519
@@ -86,8 +86,8 @@ in
         lan.fail("nc -z -w 2 tower 5555")
 
     with subtest("containers reach the tower's public address past wg-quick's guard"):
-        # Reason: today's runner uses Docker's classic overlay2 store; on the containerd store, a test's first
-        # pull of an image intermittently comes back ImageNotFound (ems-analyst's testcontainers)
+        # Reason: on Docker's containerd store, a test's first pull of an image intermittently comes back
+        # ImageNotFound (ems-analyst's testcontainers)
         tower.succeed("docker info -f '{{.Driver}}' | grep -qx overlay2")
         tower.succeed("docker load < ${probe}")
         tower.succeed("docker network create probe")
@@ -102,7 +102,7 @@ in
         # Reason: the shell executor runs each job as `bash -l` under the runner's own user, never its login shell
         job = tower.succeed("systemd-run --wait --pipe --quiet --uid=gitlab-runner --gid=gitlab-runner bash -l -c 'docker info >/dev/null && echo job-ok'")
         assert job.strip() == "job-ok", job
-        # Reason: what today's Debian runner has and the repos' jobs call
+        # Reason: what the repos' jobs call
         tools = "cargo rustup pipx semgrep kicad-cli gmsh ccx ngspice rsvg-convert aws kubectl gradle cmake qemu-system-x86_64 xorriso dot cargo-cmd cargo-audit cargo-nextest cargo-tarpaulin cargo-udeps probe-rs"
         # Reason: the ESP32-C3 on the tower's USB is flashed over JTAG (the udev rule) and read over serial (dialout)
         board = "id -nG gitlab-runner | grep -qw dialout || echo dialout; grep -rqs 303a /etc/udev/rules.d/ || echo esp32-udev"
@@ -112,8 +112,7 @@ in
         tower.succeed("systemctl show -p Environment gitlab-runner | grep -q 'ANDROID_HOME=.*JAVA_HOME=\\|JAVA_HOME=.*ANDROID_HOME='")
         # Reason: SKiDL looks parts up through its default tool, KiCad 9, whose libraries come only from this variable
         tower.succeed("d=$(systemctl show -p Environment gitlab-runner | grep -o 'KICAD9_SYMBOL_DIR=[^ ]*' | cut -d= -f2); test -f \"$d/Device.kicad_sym\"")
-        # Reason: Rust build scripts and Python source builds find system libraries through pkg-config, where today's
-        # runner has Debian's -dev packages
+        # Reason: Rust build scripts and Python source builds find system libraries through pkg-config
         tower.succeed("d=$(systemctl show -p Environment gitlab-runner | grep -o 'PKG_CONFIG_PATH=[^ ]*' | cut -d= -f2); systemd-run --wait --pipe --quiet --uid=gitlab-runner --gid=gitlab-runner -E PKG_CONFIG_PATH=$d bash -l -c 'pkg-config --exists openssl libudev libpq sqlite3 zlib libffi'")
         # Reason: uv's standalone Pythons look for CAs only in Debian's places (hashed /etc/ssl/certs, /etc/ssl/cert.pem)
         tower.succeed("d=$(systemctl show -p Environment gitlab-runner | grep -o 'SSL_CERT_FILE=[^ ]*' | cut -d= -f2); grep -q 'BEGIN CERTIFICATE' \"$d\"")
@@ -121,7 +120,7 @@ in
         tower.succeed("d=$(systemctl show -p Environment gitlab-runner | grep -o 'ANDROID_HOME=[^ ]*' | cut -d= -f2); test -x \"$d/emulator/emulator\" && test -d \"$d/system-images/android-33/google_apis_playstore/x86_64\"")
         tower.succeed("stat -c %U /srv/rom | grep -qx gitlab-runner")
 
-    with subtest("the runner takes eight jobs at once, as today's"):
+    with subtest("the runner takes eight jobs at once"):
         # Reason: gitlab-runner's own default is one; the unit writes the global section before it reads any token
         tower.wait_until_succeeds("grep -qx 'concurrent = 8' /var/lib/gitlab-runner/.gitlab-runner/config.toml", timeout=60)
 
