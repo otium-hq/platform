@@ -73,12 +73,18 @@ Disko erases both NVMe drives.
    T root@10.3.4.168 '"$(nix build --no-link --print-out-paths /root/host#nixosConfigurations.tower.config.system.build.diskoScript)"'
    T root@10.3.4.168 'lsblk -o NAME,SIZE,FSTYPE,MOUNTPOINTS; findmnt /mnt/boot'   # vfat on /mnt/boot
    ```
-4. Under /mnt, from a backup, root-owned with their modes (runner.nix hands the runner's files to it): what exists
-   only on the tower. `/etc/wireguard/wg0.key`, `/etc/environment`, `/etc/fdroid.env`, `/srv/fdroid`,
-   `/opt/arcnode/arcnode-ems-release.keystore`, the runner's `/var/lib/gitlab-runner/.ssh` and `.gitconfig`,
-   `/srv/rom/keys` (never remade once a phone trusts them), `/srv/rom/zips/FP6` (3 h to remake), and for each
-   runner in cfg.nix `/etc/gitlab-runner/<name>.env` (0600) with `CI_SERVER_URL=https://gitlab.com` and its
-   `CI_SERVER_TOKEN=glrt-…`. Then root's password, hashed here so it never shows on a command line:
+4. Under /mnt, root-owned with their modes (runner.nix hands the runner's files to it), what exists only on the
+   tower:
+   - From a backup: `/etc/environment`, `/etc/fdroid.env`, `/srv/fdroid`, `/opt/arcnode/arcnode-ems-release.keystore`,
+     the runner's `/var/lib/gitlab-runner/.ssh` and `.gitconfig`, and `/srv/rom/zips/FP6` (3 h to remake).
+   - From `s3://otium-signing-keys`, which also holds `otium-release.jks` and its `.password`: `/srv/rom/keys`
+     from `rom-keys.tar.gz` (never remade once a phone trusts them), and `/srv/fdroid/keystore.p12` from
+     `fdroid-store.p12`, with `/etc/fdroid.env`'s two `FDROID_*_PASS` lines in `fdroid-store.password`.
+   - Reissued: `/etc/wireguard/wg0.key`, a new key whose public half Hoppy's end of wg0 gets, and for each runner
+     in cfg.nix `/etc/gitlab-runner/<name>.env` (0600) with `CI_SERVER_URL=https://gitlab.com` and a new
+     `CI_SERVER_TOKEN=glrt-…` from GitLab.
+
+   Then root's password, hashed here so it never shows on a command line:
    ```sh
    printf '%s\n' "$TOWER_ROOT_PASSWORD" | openssl passwd -6 -stdin | T root@10.3.4.168 'install -D -m 600 /dev/stdin /mnt/etc/root-password.hash'
    ```
