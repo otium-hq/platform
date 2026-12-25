@@ -18,16 +18,24 @@ nix flake check ./host   # tests/wg0.nix and tests/tower.nix
 
 From a copy of host/ on the tower, while no job runs. A change that only needs a restart of services:
 `sudo nixos-rebuild switch --flake ./host#tower`. A change to the kernel, its modules or the boot boots once
-first, so a hang ends in a power cycle through the BMC and lands back on the running system:
+first, under the BMC's watchdog. If the new system hangs, or comes up without wg0 or sshd, nobody can stop the
+timer: 15 min after it's armed the BMC hard-resets the tower, and the boot lands back on the running system. A
+restart doesn't stop the timer; firing does, so it resets only once:
 
 ```sh
+W() { sudo "$(nix build --no-link --print-out-paths --inputs-from ./host nixpkgs#ipmitool)/bin/ipmitool" mc watchdog "$@"; }
 old=$(bootctl status | sed -n 's/.*Current Entry: //p')
 sudo nixos-rebuild boot --flake ./host#tower
 new=$(sudo sed -n 's/^default //p' /boot/loader/loader.conf)   # /boot is root's alone
+W set timeout=900 use=sms action=reset clear=sms && W reset
 sudo bootctl set-default "$old" && sudo bootctl set-oneshot "$new" && sudo systemctl reboot
-# back up: recovery.md's checks, then the new entry becomes the default again
+# back up: define W again, recovery.md's checks, stop the timer, then the new entry becomes the default again
+W off
 sudo bootctl set-default ""
 ```
+
+Not back 15 min after arming: the reset follows, and the old system answers about a minute later. `W get` then shows
+`Timer Expiration Flags: (0x10)`, the only trace of a firing: the BMC's event log doesn't record it.
 
 ## Job passwords
 
