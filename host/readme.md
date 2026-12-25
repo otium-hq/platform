@@ -1,8 +1,9 @@
 # host
 
 The tower's own NixOS (otium ADR §13): sshd on 8922 by key only, Hoppy's wg0 (its public IPv4, default
-route and only way in), docker, kvm and the GitLab runners, plus a root password for the BMC console. `flake.nix`
-also builds the recovery ISO.
+route and only way in), docker, kvm and the GitLab runners, plus a root password for the BMC console. It also
+runs the owner's home: homecloud's server, which `home.nix` keeps out of CI's slice. `flake.nix` also builds the
+recovery ISO.
 
 ## Check
 
@@ -19,10 +20,11 @@ that eats all the memory or fills the disk (`limits.nix`) doesn't stop the home.
 ## Deploy
 
 From a copy of host/ on the tower, while no job runs. A change that only needs a restart of services:
-`sudo nixos-rebuild switch --flake ./host#tower`. A change to the kernel, its modules or the boot boots once
-first, under the BMC's watchdog. If the new system hangs, or comes up without wg0 or sshd, nobody can stop the
-timer: 15 min after it's armed the BMC hard-resets the tower, and the boot lands back on the running system. A
-restart doesn't stop the timer; firing does, so it resets only once:
+`sudo nixos-rebuild switch --flake ./host#tower`. After a change of Caddy's CA, also `sudo systemctl restart caddy`:
+a reload keeps the certificates it has, since Caddy counts one public CA the same as another. A change to the
+kernel, its modules or the boot boots once first, under the BMC's watchdog. If the new system hangs, or comes up
+without wg0 or sshd, nobody can stop the timer: 15 min after it's armed the BMC hard-resets the tower, and the
+boot lands back on the running system. A restart doesn't stop the timer; firing does, so it resets only once:
 
 ```sh
 W() { sudo "$(nix build --no-link --print-out-paths --inputs-from ./host nixpkgs#ipmitool)/bin/ipmitool" mc watchdog "$@"; }

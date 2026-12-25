@@ -1,6 +1,6 @@
 # host: the tower's own NixOS (otium ADR §13), the machine under the product: sshd, Hoppy's wg0,
-# docker, kvm and the GitLab runners. It also builds the recovery ISO, for when the tower can't boot or needs a
-# reinstall (recovery.md).
+# docker, kvm, the GitLab runners and the owner's home (home.nix). It also builds the recovery ISO, for when the
+# tower can't boot or needs a reinstall (recovery.md).
 {
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
@@ -23,7 +23,9 @@
 
       nixosConfigurations.tower = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
-        modules = [ disko.nixosModules.disko ./tower-hardware.nix ./tower.nix ];
+        modules = [
+          disko.nixosModules.disko ./tower-hardware.nix ./tower.nix ./home.nix homecloud.nixosModules.server
+        ];
       };
 
       nixosConfigurations.iso = nixpkgs.lib.nixosSystem {
