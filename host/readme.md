@@ -2,21 +2,23 @@
 
 The tower's own NixOS (otium ADR §13): sshd on 8922 by key only, Hoppy's wg0 (its public IPv4, default
 route and only way in), docker, kvm and the GitLab runners, plus a root password for the BMC console. It also
-runs the owner's home: homecloud's server, which `home.nix` keeps out of CI's slice. `flake.nix` also builds the
-recovery ISO.
+runs the owner's home: homecloud's server, which `home.nix` keeps out of CI's slice, and its model, which `model.nix`
+runs on both GPUs at `172.17.0.1:18080`: anything on the tower reaches it, CI's jobs too, nothing outside does.
+`flake.nix` also builds the recovery ISO.
 
 ## Check
 
 CI has no Nix runner yet, so the VM tests run on the tower itself, from a copy of host/ in admin's home:
 
 ```sh
-nix flake check ./host   # tests/wg0.nix, tests/tower.nix, tests/fdroid.nix and tests/home.nix
+nix flake check ./host   # tests/wg0.nix, tests/tower.nix, tests/fdroid.nix, tests/model.nix and tests/home.nix
 ```
 
 `tests/tower.nix` runs `tower.nix` without `tower-hardware.nix`, so no disks and no boot loader. `tests/home.nix`
 runs it with homecloud's server and `home.nix`, a relay and a phone: the apps answer through the tunnel, and a job
 that eats all the memory or fills the disk (`limits.nix`) doesn't stop the home. `tests/fdroid.nix` runs the real
-`fdroid/publish.sh` on an APK from f-droid.org with a throwaway key; only `s3cmd` is a stand-in.
+`fdroid/publish.sh` on an APK from f-droid.org with a throwaway key; only `s3cmd` is a stand-in. `tests/model.nix`
+runs `model.nix` with a stand-in server in place of llama.cpp and the model, which need GPUs and 20 GB.
 
 ## Deploy
 

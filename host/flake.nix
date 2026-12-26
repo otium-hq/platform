@@ -16,6 +16,7 @@
       checks.x86_64-linux.wg0 = pkgs.testers.runNixOSTest ./tests/wg0.nix;
       checks.x86_64-linux.tower = pkgs.testers.runNixOSTest ./tests/tower.nix;
       checks.x86_64-linux.fdroid = pkgs.testers.runNixOSTest ./tests/fdroid.nix;
+      checks.x86_64-linux.model = pkgs.testers.runNixOSTest ./tests/model.nix;
       # Reason: the home's VM mounts / with the real tower's options, which come from tower-hardware.nix and limits.nix
       checks.x86_64-linux.home = pkgs.testers.runNixOSTest (import ./tests/home.nix {
         inherit homecloud;
@@ -25,7 +26,7 @@
       nixosConfigurations.tower = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
         modules = [
-          disko.nixosModules.disko ./tower-hardware.nix ./tower.nix ./home.nix homecloud.nixosModules.server
+          disko.nixosModules.disko ./tower-hardware.nix ./tower.nix ./home.nix ./model.nix homecloud.nixosModules.server
         ];
       };
 
