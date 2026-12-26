@@ -1,11 +1,13 @@
 # What keeps CI from taking what the home needs: jobs, the containers they start and Nix builds share ci.slice,
-# which gets less CPU under load and a memory ceiling; ext4's reserve on / stays for Postgres; and the Nix store and
+# which has a memory ceiling while the home's memory is protected; ext4's reserve on / stays for Postgres; and the Nix store and
 # Docker's build cache clean up long before the disk fills.
 { config, ... }:
 {
-  # Reason: under load the home (system.slice, weight 100) gets five times CI's share of the CPU, and when CI runs
-  # out of memory the kernel kills inside ci.slice, never in the home
-  systemd.slices.ci.sliceConfig = { CPUWeight = 20; MemoryMax = "48G"; };
+  # Reason: builds come first on the CPU, so CI gets the same weight as the home. When CI runs out of memory the kernel
+  # kills inside ci.slice, never in the home; when the whole tower runs short, the home's first 10G are the last it
+  # reclaims or swaps, and a test beside CI goes first (readme, Check)
+  systemd.slices.ci.sliceConfig.MemoryMax = "48G";
+  systemd.slices.system.sliceConfig.MemoryLow = "10G";
   systemd.services.gitlab-runner.serviceConfig.Slice = "ci.slice";
   systemd.services.nix-daemon.serviceConfig.Slice = "ci.slice";
   # Reason: a job's containers land in ci.slice too; the home's own containers opt out by name (home.nix)

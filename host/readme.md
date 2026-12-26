@@ -14,6 +14,15 @@ CI has no Nix runner yet, so the VM tests run on the tower itself, from a copy o
 nix flake check ./host   # tests/wg0.nix, tests/tower.nix, tests/fdroid.nix, tests/model.nix and tests/home.nix
 ```
 
+While CI runs, a test runs this way only, one at a time, in a store of its own: through the Nix daemon its VMs
+would land in ci.slice, where running short kills the biggest process, a build. Here it gets 12G, and if the whole
+tower runs short it's the first thing killed. Its first run fills ~/test-store with the whole toolset, over 100 GB:
+
+```sh
+systemd-run --user --scope -p MemoryMax=12G -p CPUQuota=800% choom -n 1000 -- \
+  nix flake check --store ~/test-store --max-jobs 1 --cores 8 ./host
+```
+
 `tests/tower.nix` runs `tower.nix` without `tower-hardware.nix`, so no disks and no boot loader. `tests/home.nix`
 runs it with homecloud's server and `home.nix`, a relay and a phone: the apps answer through the tunnel, and a job
 that eats all the memory or fills the disk (`limits.nix`) doesn't stop the home. `tests/fdroid.nix` runs the real

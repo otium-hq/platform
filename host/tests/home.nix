@@ -67,7 +67,7 @@ in
       services.caddy.acmeCA = "https://${nodes.acme.test-support.acme.caDomain}/dir";
       security.pki.certificateFiles = [ nodes.acme.test-support.acme.caCert ];
       # Reason: the real limit is bigger than this whole VM
-      systemd.slices.ci.sliceConfig = { MemoryMax = lib.mkForce "1G"; MemoryHigh = lib.mkForce "infinity"; };
+      systemd.slices.ci.sliceConfig.MemoryMax = lib.mkForce "1G";
       # Reason: NixOS tests panic on any OOM, a slice's too; the real tower, like this one, kills inside the slice
       boot.kernel.sysctl."vm.panic_on_oom" = 0;
     };
@@ -107,12 +107,13 @@ in
         messages = "select count(*) from events where type = 'm.room.message'"
         assert tower.succeed(f"runuser -u postgres -- psql -tAc \"{messages}\" synapse").strip() == "0"
 
-    with subtest("the home runs outside CI's slice, and jobs inside it"):
+    with subtest("the home runs outside CI's slice with its memory protected, and jobs inside it"):
         home = tower.succeed("docker ps --format '{{.Names}}'").split()
         assert len(home) >= 5, home
         assert {name: slice_of(name) for name in home} == {name: "system.slice" for name in home}
         for unit in ["gitlab-runner", "nix-daemon"]:
             tower.succeed(f"systemctl show -P Slice {unit}.service | grep -x ci.slice")
+        assert tower.succeed("systemctl show -P MemoryLow system.slice").strip() == str(10 * 1024**3)
         tower.succeed("docker load < ${probe}")
         tower.succeed(f"{AS_JOB} docker run -d --name job probe:test sleep 600")
         assert slice_of("job") == "ci.slice", slice_of("job")
