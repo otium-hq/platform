@@ -1,5 +1,21 @@
 {
   "nodes": {
+    "agents": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1798304813,
+        "narHash": "sha256-p8IEgWMF2HuEn+aC56VvP9mCS35NcWHBJvB+EVgjHW0=",
+        "owner": "otium-hq",
+        "repo": "agents",
+        "rev": "9b67d0dfc370c274af2baaae99abbebf1c7b2f32",
+        "type": "gitlab"
+      },
+      "original": {
+        "owner": "otium-hq",
+        "repo": "agents",
+        "type": "gitlab"
+      }
+    },
     "disko": {
       "inputs": {
         "nixpkgs": [
@@ -23,22 +39,23 @@
     },
     "homecloud": {
       "inputs": {
+        "agents": "agents",
         "nixpkgs": [
           "nixpkgs"
         ]
       },
       "locked": {
-        "lastModified": 1798157857,
-        "narHash": "sha256-SIG7bLFrDrIwdrGed6/5vb+aAciuY9dUIuO31pjXGDs=",
+        "lastModified": 1798306143,
+        "narHash": "sha256-Mb034UDMu9EUE7UKcO3bKrQE6pzeiwCm5moCxf2uzbM=",
         "owner": "otium-hq",
         "repo": "homecloud",
-        "rev": "2f48790074ba0c815aec9cba30f710e491fb6de2",
+        "rev": "d3055229b64eace8964153629b466400a3400e42",
         "type": "gitlab"
       },
       "original": {
         "owner": "otium-hq",
         "repo": "homecloud",
-        "rev": "2f48790074ba0c815aec9cba30f710e491fb6de2",
+        "rev": "d3055229b64eace8964153629b466400a3400e42",
         "type": "gitlab"
       }
     },
