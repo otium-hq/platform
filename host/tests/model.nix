@@ -47,7 +47,7 @@ in
     with subtest("it runs in the home's slice with its RAM cap, not in CI's"):
         pid = tower.succeed("docker inspect -f '{{.State.Pid}}' model").strip()
         tower.succeed(f"grep -q '^0::/system.slice/docker-' /proc/{pid}/cgroup")
-        assert tower.succeed("docker inspect -f '{{.HostConfig.Memory}}' model").strip() == str(8 * 1024**3)
+        assert tower.succeed("docker inspect -f '{{.HostConfig.Memory}}' model").strip() == str(11 * 1024**3)
 
     with subtest("the home's containers reach it on the docker bridge, the LAN doesn't"):
         tower.succeed("ss -ltnH | awk '{print $4}' | grep -qx '172.17.0.1:18080'")

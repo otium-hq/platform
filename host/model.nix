@@ -20,13 +20,15 @@ in
     pull = "never";
     volumes = [ "${model}:/models/${file}:ro" ];
     # Reason: without --alias the API names the model by its file path, so OpenClaw, asking for "glimmer", reports a
-    # route change in the owner's chat. The name changes nothing in the answers
+    # route change in the owner's chat. The name changes nothing in the answers. -cram: a paused chat's saved state is
+    # 0.5 to 2.8 GB, and one that doesn't fit is read again later, 10 to 14 s for each 10k tokens
     cmd = [ "-m" "/models/${file}" "--alias" "glimmer" "--host" "0.0.0.0" "--port" "8080" "-c" "131072" "-np" "1"
-      "-ngl" "all" "-ts" "1,1" "-fit" "off" "-cram" "1024" "--offline" "--no-ui" "--metrics" ];
+      "-ngl" "all" "-ts" "1,1" "-fit" "off" "-cram" "5120" "--offline" "--no-ui" "--metrics" ];
     ports = [ "172.17.0.1:18080:8080" ];
     devices = [ "nvidia.com/gpu=all" ];
-    # Reason: it's the home's, and Docker puts containers in ci.slice unless told (limits.nix). 8g, swap-free, as measured
-    extraOptions = [ "--cgroup-parent=system.slice" "--memory=8g" "--memory-swap=8g" ];
+    # Reason: it's the home's, and Docker puts containers in ci.slice unless told (limits.nix). 11g, swap-free: with the
+    # store full the program peaked at 6.3 GiB; the rest is the model file's cache, given up first
+    extraOptions = [ "--cgroup-parent=system.slice" "--memory=11g" "--memory-swap=11g" ];
   };
   # Reason: from a container to the host's own address is traffic to the host itself, which the firewall drops
   networking.firewall.interfaces.docker0.allowedTCPPorts = [ 18080 ];
