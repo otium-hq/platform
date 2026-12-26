@@ -1,5 +1,5 @@
-# The home's model: llama.cpp's server with Glimmer on both GPUs, started exactly as its measured test runs, for the
-# home's model-router (otium.model = http://172.17.0.1:18080/v1, contextTokens 131072, inHome).
+# The home's model: llama.cpp's server with Glimmer on both GPUs, started as its measured test runs and served as
+# "glimmer", for the home's model-router (otium.model = http://172.17.0.1:18080/v1, contextTokens 131072, inHome).
 { pkgs, ... }:
 let
   file = "Muse-Glimmer-1.5-30B-UD-Q4_K_XL.gguf";
@@ -19,8 +19,10 @@ in
     };
     pull = "never";
     volumes = [ "${model}:/models/${file}:ro" ];
-    cmd = [ "-m" "/models/${file}" "--host" "0.0.0.0" "--port" "8080" "-c" "131072" "-np" "1" "-ngl" "all" "-ts" "1,1"
-      "-fit" "off" "-cram" "1024" "--offline" "--no-ui" "--metrics" ];
+    # Reason: without --alias the API names the model by its file path, so OpenClaw, asking for "glimmer", reports a
+    # route change in the owner's chat. The name changes nothing in the answers
+    cmd = [ "-m" "/models/${file}" "--alias" "glimmer" "--host" "0.0.0.0" "--port" "8080" "-c" "131072" "-np" "1"
+      "-ngl" "all" "-ts" "1,1" "-fit" "off" "-cram" "1024" "--offline" "--no-ui" "--metrics" ];
     ports = [ "172.17.0.1:18080:8080" ];
     devices = [ "nvidia.com/gpu=all" ];
     # Reason: it's the home's, and Docker puts containers in ci.slice unless told (limits.nix). 8g, swap-free, as measured
