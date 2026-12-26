@@ -1,7 +1,7 @@
 # What the repos' CI jobs call on the tower's shell runner: uv (which downloads each repo's pinned Python),
-# node, JDK 21 and the Android SDK for the app repos, ansible for platform's own check, docker, rustup with the
-# cargo subcommands the Rust repos call, probe-rs for the ESP32 board, the simulation and EDA tools, and the
-# libraries nix-ld gives downloaded binaries (uv's wheels, Playwright's Chromium, rustup's toolchains).
+# node, JDK 21 and the Android SDK for the app repos, docker, rustup with the cargo subcommands the Rust repos
+# call, probe-rs for the ESP32 board, the simulation and EDA tools, and the libraries nix-ld gives downloaded
+# binaries (uv's wheels, Playwright's Chromium, rustup's toolchains).
 pkgs:
 let
   android = pkgs.androidenv.composeAndroidPackages {
@@ -24,7 +24,7 @@ in
     git git-lfs openssh curl wget jq rsync openssl
     gnumake gcc pkg-config
     docker glab
-    uv python3 ansible nodejs_24 bun pipx semgrep
+    uv python3 nodejs_24 bun pipx semgrep
     jdk21 android.androidsdk gradle
     rustup cmake (callPackage ./cargo-cmd.nix { }) cargo-audit cargo-nextest cargo-tarpaulin cargo-udeps probe-rs-tools
     awscli2 kubectl

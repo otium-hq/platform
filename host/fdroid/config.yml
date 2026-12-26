@@ -1,0 +1,9 @@
+# fdroidserver reads this from /srv/fdroid; fdroid.nix links it there. The key and its passwords come from the backup.
+repo_url: https://fdroid.otium.run/repo
+repo_name: OTIUM
+repo_description: OTIUM's apps and patched builds, signed by OTIUM.
+repo_keyalias: arketyped
+keystore: keystore.p12
+# Reason: secrets stay in the environment; fdroidserver resolves {env: NAME} at run time
+keystorepass: {env: FDROID_KEYSTORE_PASS}
+keypass: {env: FDROID_KEY_PASS}

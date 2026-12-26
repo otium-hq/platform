@@ -1,6 +1,6 @@
 # F-Droid publishing on the tower: CI jobs drop APKs into /srv/fdroid/inbox, and a path unit starts publish.sh,
-# which re-signs the index and uploads the repo to S3 for CloudFront. The script, config.yml, metadata/ and the
-# key are backend-engineer-1's, restored from the backup; this file runs them.
+# which re-signs the index and uploads the repo to S3 for CloudFront. The script, config.yml and the icons are in
+# fdroid/; the key, the repo's APKs and /etc/fdroid.env come back from the backup.
 { pkgs, ... }:
 let
   toolset = import ./toolset.nix pkgs;
@@ -8,9 +8,16 @@ in
 {
   users.users.fdroid = { isSystemUser = true; group = "fdroid"; home = "/srv/fdroid"; };
   users.groups.fdroid = { };
+  # Reason: fdroidserver warns unless config.yml is 0600 and its owner's, so a copy in /etc, not a store link
+  environment.etc."fdroid/config.yml" = {
+    source = ./fdroid/config.yml;
+    mode = "0600";
+    user = "fdroid";
+    group = "fdroid";
+  };
   # Reason: the restore lands root-owned and 0700/0600 under the backup's umask. The publish user owns its state
-  # and key; the script stays root's, so the service can't rewrite what it runs. The inbox is the runner's, with
-  # the fdroid group so publish.sh can move APKs out
+  # and key; the script runs from the store, so the service can't rewrite what it runs. The inbox is the
+  # runner's, with the fdroid group so publish.sh can move APKs out
   systemd.tmpfiles.rules = [
     "d /srv/fdroid/inbox 2775 gitlab-runner fdroid -"
     "Z /srv/fdroid/repo - fdroid fdroid -"
@@ -21,9 +28,16 @@ in
     "d /srv/fdroid/rejected 0755 fdroid fdroid -"
     # Reason: the restore brings fdroidserver's caches in tmp/ root-owned, and every publish rewrites them
     "Z /srv/fdroid/tmp - fdroid fdroid -"
-    "z /srv/fdroid/config.yml 0600 fdroid fdroid -"
+    "L+ /srv/fdroid/config.yml - - - - /etc/fdroid/config.yml"
+    # Reason: fdroidserver's legacy icon buckets cap at 192px, so these apps carry a 512px icon in metadata/. The
+    # folders are fdroid's like metadata/ itself: tmpfiles won't make root's folders inside a user's
+    "d /srv/fdroid/metadata/run.otium.launcher 0755 fdroid fdroid -"
+    "d /srv/fdroid/metadata/run.otium.launcher/en-US 0755 fdroid fdroid -"
+    "d /srv/fdroid/metadata/hq.otium.pay.demo 0755 fdroid fdroid -"
+    "d /srv/fdroid/metadata/hq.otium.pay.demo/en-US 0755 fdroid fdroid -"
+    "L+ /srv/fdroid/metadata/run.otium.launcher/en-US/icon.png - - - - ${./fdroid/metadata/run.otium.launcher/en-US/icon.png}"
+    "L+ /srv/fdroid/metadata/hq.otium.pay.demo/en-US/icon.png - - - - ${./fdroid/metadata/hq.otium.pay.demo/en-US/icon.png}"
     "z /srv/fdroid/keystore.p12 0600 fdroid fdroid -"
-    "z /srv/fdroid/publish.sh 0755 root root -"
   ];
   systemd.paths.fdroid-publish = {
     wantedBy = [ "paths.target" ];
@@ -40,7 +54,7 @@ in
       WorkingDirectory = "/srv/fdroid";
       # Reason: FDROID_KEYSTORE_PASS, FDROID_KEY_PASS and the bucket's AWS key, from the backup
       EnvironmentFile = "/etc/fdroid.env";
-      ExecStart = "/srv/fdroid/publish.sh";
+      ExecStart = "${pkgs.runtimeShell} ${./fdroid/publish.sh}";
     };
   };
 }

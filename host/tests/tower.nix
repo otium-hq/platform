@@ -1,9 +1,9 @@
 # The tower's own services, in a VM: SSH only on its port and only by key, nothing else open to the LAN,
 # containers reach the tower's public address past wg-quick's guard, traffic into the tunnel gets its MSS
 # clamped, the runner takes eight jobs at once and its user has docker, kvm and the toolset, jobs see
-# /etc/environment and restored files become the runner's, an APK a job drops runs the F-Droid publish, admin
-# and the runner SSH in by key to zsh with oh-my-zsh and their own prompt, and root's password works on the
-# console but never over SSH. Disks and boot are the real tower's alone (tower-hardware.nix). Keys and the
+# /etc/environment and restored files become the runner's, admin and the runner SSH in by key to zsh with
+# oh-my-zsh and their own prompt, and root's password works on the console but never over SSH. Disks and boot are
+# the real tower's alone (tower-hardware.nix); F-Droid publishing has its own test (fdroid.nix). Keys and the
 # password here are throwaway test values.
 { hostPkgs, ... }:
 let
@@ -47,20 +47,7 @@ in
         ln -sfn testkey.pk8 /srv/rom/keys/releasekey.pk8
         install -d -m 755 /srv/rom/zips/FP6
         install -m 600 /dev/null /srv/rom/zips/FP6/lineage-FP6.zip
-        install -d -m 755 /srv/fdroid/repo /srv/fdroid/metadata
-        # Reason: fdroidserver rewrites its APK cache on every publish
-        install -d -m 700 /srv/fdroid/tmp
-        install -m 600 /dev/null /srv/fdroid/tmp/apkcache.json
-        install -m 600 /dev/null /srv/fdroid/config.yml
-        install -m 600 /dev/null /srv/fdroid/keystore.p12
-        install -m 600 /dev/null /srv/fdroid/repo/old.apk
-        echo FDROID_KEYSTORE_PASS=probe > /etc/fdroid.env && chmod 600 /etc/fdroid.env
         install -m 600 /dev/null /etc/environment
-        # Reason: a stand-in for backend-engineer-1's publish.sh, reporting what it runs with
-        printf '%s\n' '#!/bin/sh' 'set -eu' 'mv inbox/*.apk repo/' \
-          '{ id -un; command -v fdroid s3cmd java; ls "$ANDROID_HOME"/build-tools/*/apksigner | head -1; echo "pass=$FDROID_KEYSTORE_PASS"; } > repo/publish.out' \
-          > /srv/fdroid/publish.sh
-        chmod 700 /srv/fdroid/publish.sh
       '';
       system.activationScripts.users.deps = [ "rootHash" "restoreTree" ];
       # Reason: the LAN node's throwaway key, next to the real one from cfg.nix
@@ -135,15 +122,6 @@ in
         # Reason: rom's first signed FP6 build, 3 hours to remake; rom's CI writes the next one beside it as the runner
         for f in ["", "/FP6", "/FP6/lineage-FP6.zip"]:
             tower.succeed("stat -c %U /srv/rom/zips" + f + " | grep -qx gitlab-runner")
-
-    with subtest("an APK a job drops in the inbox runs the publish as fdroid, with its tools and env"):
-        tower.succeed("systemd-run --wait --quiet --uid=gitlab-runner --gid=gitlab-runner sh -c 'echo apk > /srv/fdroid/inbox/new.apk'")
-        tower.wait_until_succeeds("test -s /srv/fdroid/repo/publish.out", timeout=60)
-        out = tower.succeed("cat /srv/fdroid/repo/publish.out").split()
-        assert out[0] == "fdroid" and len(out) == 6 and out[5] == "pass=probe", out
-        tower.succeed("test -f /srv/fdroid/repo/new.apk")
-        for f, owner in [("repo/old.apk", "fdroid 600"), ("config.yml", "fdroid 600"), ("keystore.p12", "fdroid 600"), ("publish.sh", "root 755"), ("srclibs", "fdroid 755"), ("tmp", "fdroid 755"), ("tmp/apkcache.json", "fdroid 600"), ("rejected", "fdroid 755")]:
-            tower.succeed("stat -c '%U %a' /srv/fdroid/" + f + " | grep -qx '" + owner + "'")
 
     with subtest("admin and the runner SSH in by key to zsh, oh-my-zsh and their own prompt"):
         lan.succeed("install -D -m 600 ${snakeOil.snakeOilPrivateKey} /root/.ssh/id_ecdsa")

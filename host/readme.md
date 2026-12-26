@@ -10,12 +10,13 @@ recovery ISO.
 CI has no Nix runner yet, so the VM tests run on the tower itself, from a copy of host/ in admin's home:
 
 ```sh
-nix flake check ./host   # tests/wg0.nix, tests/tower.nix and tests/home.nix
+nix flake check ./host   # tests/wg0.nix, tests/tower.nix, tests/fdroid.nix and tests/home.nix
 ```
 
 `tests/tower.nix` runs `tower.nix` without `tower-hardware.nix`, so no disks and no boot loader. `tests/home.nix`
 runs it with homecloud's server and `home.nix`, a relay and a phone: the apps answer through the tunnel, and a job
-that eats all the memory or fills the disk (`limits.nix`) doesn't stop the home.
+that eats all the memory or fills the disk (`limits.nix`) doesn't stop the home. `tests/fdroid.nix` runs the real
+`fdroid/publish.sh` on an APK from f-droid.org with a throwaway key; only `s3cmd` is a stand-in.
 
 ## Deploy
 

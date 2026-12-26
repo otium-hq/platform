@@ -56,9 +56,6 @@ Delivery is in [`delivery/`](delivery/readme.md).
 
 ## Run
 
-```sh
-ansible-galaxy collection install -r requirements.yml
-ansible-playbook -i inventory.ini main.yml
-```
-
-`inventory.ini` is gitignored: copy `sample.inventory.ini`. Secrets come from the environment; their names are in `template-secrets.env`. Settings and pinned versions are in `cfg.yml`.
+The tower runs NixOS from [`host/`](host/readme.md), whose readme says how to check a change and deploy it. The
+F-Droid repo's script, config and icons are in `host/fdroid/`. The signing key, the repo's APKs and
+`/etc/fdroid.env` come back from the backup; the env file's names are in `template-secrets.env`.
