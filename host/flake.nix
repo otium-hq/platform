@@ -5,7 +5,7 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
     disko = { url = "github:nix-community/disko/v1.13.0"; inputs.nixpkgs.follows = "nixpkgs"; };
-    homecloud = { url = "gitlab:otium-hq/homecloud/d3055229b64eace8964153629b466400a3400e42"; inputs.nixpkgs.follows = "nixpkgs"; };
+    homecloud = { url = "gitlab:otium-hq/homecloud/bd62d400ceadbb0ae3664c7955a3b095d9e34179"; inputs.nixpkgs.follows = "nixpkgs"; };
   };
 
   outputs = { self, nixpkgs, disko, homecloud, ... }:
