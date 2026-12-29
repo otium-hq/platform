@@ -38,6 +38,9 @@ in
     relay = { pkgs, ... }: {
       virtualisation.vlans = [ 1 2 ];
       boot.kernel.sysctl."net.ipv4.ip_forward" = 1;
+      # Reason: it also stands in for the site's router, so the tower's own requests (ACME's too) leave through the
+      # LAN, NATed, as at the site
+      networking.nat = { enable = true; internalInterfaces = [ "eth1" ]; externalInterface = "eth2"; };
       networking.firewall.allowedUDPPorts = [ 51820 ];
       networking.wireguard.interfaces.wg0 = {
         ips = [ "100.64.0.1/32" ];
@@ -57,6 +60,7 @@ in
         fileSystems."/".options = rootOptions;
       };
       environment.etc."wireguard/wg0.key" = { text = "eCm1VpKEZxqz1B/gCDYElah2GeM9iIRqNA/RWyaAc1E="; mode = "0400"; };
+      networking.defaultGateway = nodes.relay.networking.primaryIPAddress;
       networking.wg-quick.interfaces.wg0.peers = lib.mkForce [ {
         publicKey = "gKmsF7qfx/XSOkjI4sEpfibixJOhBjNEcfRpFbD5YR4=";
         endpoint = "${nodes.relay.networking.primaryIPAddress}:51820";
