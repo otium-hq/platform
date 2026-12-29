@@ -1,9 +1,10 @@
 # host
 
-The tower's own NixOS (otium ADR §13): sshd on 8922 by key only, Hoppy's wg0 (its public IPv4, default
-route and only way in), docker, kvm and the GitLab runners, plus a root password for the BMC console. It also
-runs the owner's home: homecloud's server, which `home.nix` keeps out of CI's slice, and its model, which `model.nix`
-runs on both GPUs at `172.17.0.1:18080`: anything on the tower reaches it, CI's jobs too, nothing outside does.
+The tower's own NixOS (otium ADR §13): sshd on 8922 by key only, Hoppy's wg0 (its public IPv4 and only way in;
+its own downloads take the site's line, where only the LAN opens connections), docker, kvm and the GitLab runners,
+plus a root password for the BMC console. It also runs the owner's home: homecloud's server, which `home.nix`
+keeps out of CI's slice, and its model, which `model.nix` runs on both GPUs at `172.17.0.1:18080`: anything on the
+tower reaches it, CI's jobs too, nothing outside does.
 `flake.nix` also builds the recovery ISO.
 
 ## Check

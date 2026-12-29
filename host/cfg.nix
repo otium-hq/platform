@@ -6,9 +6,11 @@
   };
   # GitLab runners on this host; each reads its glrt- token from /etc/gitlab-runner/<name>.env
   runners = [ "engineering-with-ai" "otium" "otium-hq" "arcnode" ];
-  # The wired port enp36s0 on the site's LAN, and the address the router's DHCP gives it
+  # The wired port on the site's LAN, its subnet, and the address the router's DHCP gives it
   lan = {
+    interface = "enp36s0";
     mac = "d0:50:99:dd:4a:5a";
+    subnet = "10.3.4.0/24";
     address = "10.3.4.168/24";
   };
   wg0 = {

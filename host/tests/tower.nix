@@ -1,10 +1,9 @@
 # The tower's own services, in a VM: SSH only on its port and only by key, nothing else open to the LAN,
-# containers reach the tower's public address past wg-quick's guard, traffic into the tunnel gets its MSS
-# clamped, the runner takes eight jobs at once and its user has docker, kvm and the toolset, jobs see
-# /etc/environment and restored files become the runner's, admin and the runner SSH in by key to zsh with
-# oh-my-zsh and their own prompt, and root's password works on the console but never over SSH. Disks and boot are
-# the real tower's alone (tower-hardware.nix); F-Droid publishing has its own test (fdroid.nix). Keys and the
-# password here are throwaway test values.
+# containers reach the tower's public address, the runner takes eight jobs at once and its user has docker, kvm
+# and the toolset, jobs see /etc/environment and restored files become the runner's, admin and the runner SSH in by
+# key to zsh with oh-my-zsh and their own prompt, and root's password works on the console but never over SSH.
+# Disks and boot are the real tower's alone (tower-hardware.nix); F-Droid publishing has its own test (fdroid.nix).
+# Keys and the password here are throwaway test values.
 { hostPkgs, ... }:
 let
   probe = hostPkgs.dockerTools.buildImage {
@@ -30,7 +29,7 @@ in
       virtualisation.vlans = [ 1 ];
       virtualisation.memorySize = 3072;
       virtualisation.diskSize = 8192;
-      environment.systemPackages = [ pkgs.netcat pkgs.nftables ];
+      environment.systemPackages = [ pkgs.netcat ];
       environment.etc."wireguard/wg0.key" = { text = "eCm1VpKEZxqz1B/gCDYElah2GeM9iIRqNA/RWyaAc1E="; mode = "0400"; };
       # Reason: the hash file exists before NixOS creates root, as on the real tower, where recovery.md puts it on /mnt
       # before nixos-install; environment.etc would only arrive after users are made
@@ -57,7 +56,7 @@ in
   };
   testScript = ''
     start_all()
-    for unit in ["wg-quick-wg0", "sshd", "docker", "fail2ban", "mss-clamp"]:
+    for unit in ["wg-quick-wg0", "sshd", "docker", "fail2ban"]:
         tower.wait_for_unit(f"{unit}.service")
 
     with subtest("SSH answers only on its port, by key only"):
@@ -72,7 +71,7 @@ in
         tower.wait_for_open_port(5555)
         lan.fail("nc -z -w 2 tower 5555")
 
-    with subtest("containers reach the tower's public address past wg-quick's guard"):
+    with subtest("containers reach the tower's public address"):
         # Reason: on Docker's containerd store, a test's first pull of an image intermittently comes back
         # ImageNotFound (ems-analyst's testcontainers)
         tower.succeed("docker info -f '{{.Driver}}' | grep -qx overlay2")
@@ -80,10 +79,6 @@ in
         tower.succeed("docker network create probe")
         for net in ["bridge", "probe"]:
             tower.succeed(f"docker run --rm --network {net} probe:test sh -c 'echo | nc -w 3 173.211.12.43 8922 | grep -q SSH-2.0'")
-
-    with subtest("TCP into the tunnel gets its MSS clamped to the route's MTU"):
-        clamp = tower.succeed("nft list table inet mss_clamp")
-        assert 'oifname "wg0" tcp flags syn tcp option maxseg size set rt mtu' in clamp, clamp
 
     with subtest("the runner user has docker, kvm and the toolset"):
         # Reason: the shell executor runs each job as `bash -l` under the runner's own user, never its login shell
