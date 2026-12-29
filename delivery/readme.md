@@ -3,19 +3,19 @@
 What phones download, as static files on S3 behind CloudFront (otium ADR §26), in OpenTofu. Today that's the
 F-Droid repo at https://fdroid.otium.run/repo. The tower signs it and uploads it; the signing key never leaves the tower.
 
-```plantuml
-rectangle tower {
-    folder inbox
-    rectangle fdroid_publish
-}
-storage "s3: otium-fdroid" as s3
-cloud cloudfront
-collections phones
+```mermaid
+flowchart LR
+    subgraph tower
+        inbox
+        fdroid_publish
+    end
 
-inbox -> fdroid_publish: new APKs
-fdroid_publish -> s3: APKs, then the index, then entry.jar
-s3 <- cloudfront: every request
-cloudfront <- phones: fdroid.otium.run
+    s3["s3: otium-fdroid"]
+
+    inbox -- new APKs --> fdroid_publish
+    fdroid_publish -- APKs, then the index, then entry.jar --> s3
+    phones -- fdroid.otium.run --> cloudfront
+    cloudfront -- every request --> s3
 ```
 
 CloudFront doesn't cache: CI reuses APK names, so a cached APK could miss the hash in a newer index.

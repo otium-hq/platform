@@ -8,48 +8,48 @@
 
 ### Components
 
-```plantuml
-cloud gitlab
-rectangle "platform host" as host #line.dashed {
-    rectangle gitlab_runner
-    rectangle caddy
-    rectangle fdroid_publish
-    rectangle update_server
-}
-storage "s3 + cloudfront" as delivery
-rectangle order_station #line.dashed
-collections phones
-collections home_servers
+```mermaid
+flowchart TD
+    subgraph host ["platform host"]
+        gitlab_runner
+        fdroid_publish
+        update_server
+        caddy
+    end
 
-gitlab -- gitlab_runner: jobs
-gitlab_runner -- fdroid_publish: APKs into the inbox
-fdroid_publish -- delivery: the signed repo
-gitlab_runner -- update_server: signed releases
-phones -u- delivery: fdroid.otium.run
-caddy -- update_server: ota.otium.run
-phones -u- caddy: https
-home_servers -u- caddy: https
-order_station -u- gitlab: release artifacts
+    delivery["s3 + cloudfront"]
+
+    gitlab -- release artifacts --> order_station
+    gitlab -- jobs --> gitlab_runner
+    gitlab_runner -- APKs into the inbox --> fdroid_publish
+    gitlab_runner -- signed releases --> update_server
+    fdroid_publish -- the signed repo --> delivery
+    update_server -- ota.otium.run --> caddy
+
+    delivery -- fdroid.otium.run --> phones
+    caddy -- https --> phones
+    caddy -- https --> home_servers
 ```
 
 > update_server: phone OTAs and homecloud releases, staged 1% → 10% → 50% → 100%, halted by a failed result; the latest ROM per device, and the device list the website's downloads page reads
 
 ### Order: flash and pair
 
-```plantuml
-participant order_station
-participant router
-participant home_server
-participant phone
-participant dgx_spark
+```mermaid
+sequenceDiagram
+    participant order_station
+    participant router
+    participant home_server
+    participant phone
+    participant dgx_spark
 
-order_station -> router: apply homecloud's router/ with the home's values
-order_station -> home_server: write the homecloud image + the home's values to its drive
-order_station -> phone: flash the signed ROM + the pairing (domain, enrol token), relock the bootloader
-opt DGX Spark
-    order_station -> dgx_spark: NVIDIA's setup, the model runner, the home's values
-end
-order_station -> order_station: box and ship
+    order_station ->> router: apply homecloud's router/ with the home's values
+    order_station ->> home_server: write the homecloud image + the home's values to its drive
+    order_station ->> phone: flash the signed ROM + the pairing (domain, enrol token), relock the bootloader
+    opt DGX Spark
+        order_station ->> dgx_spark: NVIDIA's setup, the model runner, the home's values
+    end
+    order_station ->> order_station: box and ship
 ```
 
 Delivery is in [`delivery/`](delivery/readme.md).
