@@ -62,7 +62,9 @@ in
     with subtest("SSH answers only on its port, by key only"):
         lan.wait_until_succeeds("echo | nc -w 2 tower 8922 | grep -q SSH-2.0")
         lan.fail("nc -z -w 2 tower 22")
-        _, refused = lan.execute("ssh -p 8922 -o BatchMode=yes -o StrictHostKeyChecking=no admin@tower true 2>&1")
+        # Reason: -F none everywhere: in the readme's ~/test-store the store's files are admin's, and ssh refuses a
+        # config snippet it reads from there; this tests the tower's sshd, not the LAN node's client config
+        _, refused = lan.execute("ssh -F none -p 8922 -o BatchMode=yes -o StrictHostKeyChecking=no admin@tower true 2>&1")
         assert "Permission denied (publickey)" in refused, refused
         tower.succeed("fail2ban-client status sshd")
 
@@ -121,7 +123,7 @@ in
     with subtest("admin and the runner SSH in by key to zsh, oh-my-zsh and their own prompt"):
         lan.succeed("install -D -m 600 ${snakeOil.snakeOilPrivateKey} /root/.ssh/id_ecdsa")
         # Reason: -n, since the driver's shell reads its commands from the VM's console, which ssh would read too
-        ssh = "ssh -n -p 8922 -o BatchMode=yes -o StrictHostKeyChecking=no "
+        ssh = "ssh -F none -n -p 8922 -o BatchMode=yes -o StrictHostKeyChecking=no "
         tower.succeed("grep -q sb-mac /etc/ssh/authorized_keys.d/gitlab-runner")
         for user, home, emoji in [("admin", "/home/admin", "%2{⚡%} "), ("gitlab-runner", "/var/lib/gitlab-runner", "%2{🏃%}")]:
             tower.succeed("test -f " + home + "/.zshrc")
@@ -143,7 +145,7 @@ in
         tower.send_chars("tower-test-password\n")
         tower.send_chars("touch /tmp/console-root\n")
         tower.wait_for_file("/tmp/console-root", timeout=120)
-        _, refused = lan.execute("sshpass -p tower-test-password ssh -p 8922 -o StrictHostKeyChecking=no -o PubkeyAuthentication=no root@tower true 2>&1")
+        _, refused = lan.execute("sshpass -p tower-test-password ssh -F none -p 8922 -o StrictHostKeyChecking=no -o PubkeyAuthentication=no root@tower true 2>&1")
         assert "Permission denied (publickey)" in refused, refused
   '';
 }
