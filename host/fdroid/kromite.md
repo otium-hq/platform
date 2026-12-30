@@ -23,6 +23,9 @@ flowchart LR
 - fdroidserver's `archive_older` is 0, so the repo keeps whatever files it holds. Every app keeps one version because
   each new build reuses its file name, and Kromite does the same.
 
+Its 512 px store icon (`metadata/org.askanen.kromite/en-US/icon.png`) is Kromite's own `docs/images/kromite_icon.png`,
+scaled up from 256 px; the APK's own icons stop at 192 px.
+
 ## Picking up a release
 
 An hourly scheduled pipeline in platform runs `host/fdroid/kromite.sh` on the tower, because a refused release must

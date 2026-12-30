@@ -36,8 +36,11 @@ in
     "d /srv/fdroid/metadata/run.otium.launcher/en-US 0755 fdroid fdroid -"
     "d /srv/fdroid/metadata/hq.otium.pay.demo 0755 fdroid fdroid -"
     "d /srv/fdroid/metadata/hq.otium.pay.demo/en-US 0755 fdroid fdroid -"
+    "d /srv/fdroid/metadata/org.askanen.kromite 0755 fdroid fdroid -"
+    "d /srv/fdroid/metadata/org.askanen.kromite/en-US 0755 fdroid fdroid -"
     "L+ /srv/fdroid/metadata/run.otium.launcher/en-US/icon.png - - - - ${./fdroid/metadata/run.otium.launcher/en-US/icon.png}"
     "L+ /srv/fdroid/metadata/hq.otium.pay.demo/en-US/icon.png - - - - ${./fdroid/metadata/hq.otium.pay.demo/en-US/icon.png}"
+    "L+ /srv/fdroid/metadata/org.askanen.kromite/en-US/icon.png - - - - ${./fdroid/metadata/org.askanen.kromite/en-US/icon.png}"
     "z /srv/fdroid/keystore.p12 0600 fdroid fdroid -"
   ];
   systemd.paths.fdroid-publish = {

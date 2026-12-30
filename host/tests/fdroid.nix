@@ -68,6 +68,7 @@ in
         tower.succeed("cmp /srv/fdroid/config.yml ${../fdroid/config.yml}")
         tower.succeed("cmp /srv/fdroid/metadata/run.otium.launcher/en-US/icon.png ${../fdroid/metadata/run.otium.launcher/en-US/icon.png}")
         tower.succeed("cmp /srv/fdroid/metadata/hq.otium.pay.demo/en-US/icon.png ${../fdroid/metadata/hq.otium.pay.demo/en-US/icon.png}")
+        tower.succeed("cmp /srv/fdroid/metadata/org.askanen.kromite/en-US/icon.png ${../fdroid/metadata/org.askanen.kromite/en-US/icon.png}")
 
     LOG = "/srv/fdroid/tmp/s3cmd.log"
 
