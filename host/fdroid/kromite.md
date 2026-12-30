@@ -41,14 +41,13 @@ turn something red that a person sees.
    - higher: it goes on.
 7. Move it into the inbox as `org.askanen.kromite.apk`, under a name publish ignores until it's whole, and keep the
    tag; publish.sh does the index and the upload. Nothing of this needs a change on the tower itself.
-   `--check` does every check and stops before this step: the first pick-up runs that way, and the architect gives
-   the go-ahead.
+   `--check` does every check and stops before this step.
 
 If any check fails, nothing reaches the store and the pipeline goes red. If askanen ever changes keys for a real
 reason, a person checks it and changes the pin.
 
-The pin is set once at the first pick-up, after the newest arm64 APK, an older release's arm64 APK, and the x64 APK
-the ROM already pins by sha256 all show the same signer.
+The pin is the one signer of three APKs: arm64 of 159.0.8154.115 (Dec 23) and 159.0.8154.59 (Dec 7), and the x64 APK
+the ROM pins by sha256.
 
 Tests: an APK with another signer is refused, an APK with another package is refused, and a release already taken
 stops green.
@@ -60,9 +59,8 @@ once it's complete, so phones get the old APK during the new one's ~75 s upload.
 only from the end of that upload until entry.jar, a few seconds, plus any phone that read the index before and
 downloads after.
 
-The F-Droid app sees a wrong hash and is fine again after its next index refresh. Setup currently ends that app as
-"bad download" for the whole run: it retries only dropped connections (setup's Provisioner.kt). That holds for every
-app in the store, so setup is where it gets fixed.
+The F-Droid app sees a wrong hash and is fine again after its next index refresh. Setup has to read the index again
+too before it calls a download bad, for Kromite and every other app in the store.
 
 ## How fast
 

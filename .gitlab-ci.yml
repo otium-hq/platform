@@ -1,5 +1,6 @@
 stages:
   - mirror
+  - store
 
 mirror:
   stage: mirror
@@ -9,5 +10,14 @@ mirror:
   script:
     - git checkout -B main
     - git push --mirror git@github.com:otium-hq/platform.git
-  only:
-    - main
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main" && $CI_PIPELINE_SOURCE != "schedule"
+
+# Kromite's new releases, hourly (host/fdroid/kromite.md); red means one was refused and somebody has to look
+kromite:
+  stage: store
+  resource_group: kromite
+  script:
+    - bash host/fdroid/kromite.sh
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule" && $SCHEDULE == "kromite"

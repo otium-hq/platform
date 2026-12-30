@@ -6,8 +6,8 @@ set -euo pipefail
 umask 022
 API=${KROMITE_API:-https://api.github.com/repos/askanen/kromite/releases/latest}
 PACKAGE=${KROMITE_PACKAGE:-org.askanen.kromite}
-# SHA-256 of askanen's signing certificate, compared over several releases at the first pick-up
-SIGNER=${KROMITE_SIGNER:-}
+# SHA-256 of askanen's signing certificate, the same in every release we compared
+SIGNER=${KROMITE_SIGNER:-2fdb406b171cc5e86271e0c46cdf233d7fd60f11240017cf78aaa9ea4e0c0af6}
 STORE=${FDROID_DIR:-/srv/fdroid}
 # The last tag taken, and the downloads while they're checked
 STATE=${KROMITE_STATE:-$HOME/.local/state/kromite}
@@ -21,7 +21,6 @@ refuse() { echo "refused: $*" >&2; exit 1; }
 badging() { local out; out=$("$TOOLS/aapt2" dump badging "$1"); head -n 1 <<< "$out"; }
 field() { sed -n "s/.* $1='\([^']*\)'.*/\1/p" <<< "$2"; }
 
-[[ -n $SIGNER ]] || refuse "no signer is pinned"
 release=$(curl -fsSL "$API")
 tag=$(jq -er .tag_name <<< "$release")
 # Reason: the tag spares an hourly 369 MB download; the versionCode below is what decides
