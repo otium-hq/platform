@@ -8,6 +8,8 @@ security updates: a new release should reach phones within a day.
 flowchart LR
   gh[GitHub release] -- "hourly CI job on the tower" --> check{sha256 in SHA256SUMS,<br/>pinned signer,<br/>package, versionCode}
   check -- higher --> inbox[/srv/fdroid/inbox] --> publish[publish.sh] --> s3[S3 + CloudFront<br/>fdroid.otium.run] --> phones
+  s3 -- "public index lists it" --> tag[tag kept, green]
+  s3 -- "not listed in 10 min" --> red
   check -- same --> green[stops green]
   check -- refused --> red[red pipeline, GitLab mail]
 ```
@@ -27,21 +29,24 @@ An hourly scheduled pipeline in platform runs `host/fdroid/kromite.sh` on the to
 turn something red that a person sees.
 
 1. Read GitHub's `releases/latest` (it leaves out prereleases): one call an hour of the 60 GitHub allows.
-2. If that tag is the one last taken (`~/.local/state/kromite/tag`, the runner's), stop green without downloading.
+2. If that tag is the one the public store last listed (`~/.local/state/kromite/tag`, the runner's), stop green
+   without downloading.
 3. Download arm64_ChromePublic.apk and SHA256SUMS into a new folder beside it.
 4. The APK's sha256 must match its line in SHA256SUMS. That only proves the download is intact, since both files sit
    in the same release.
 5. `apksigner verify --print-certs` must show a valid signature whose signer's SHA-256 equals the pin in kromite.sh.
    This is the real check: someone who takes over the GitHub account can swap both files, but can't sign with
    askanen's key.
-6. The package must be org.askanen.kromite (`aapt2 dump badging`). Its versionCode is compared with the APK in the
-   repo:
+6. The package must be org.askanen.kromite (`aapt2 dump badging`). Its versionCode is compared with what the
+   public index (`fdroid.otium.run/repo/index-v2.json`) lists for the package, which is what phones see:
    - the same: stop green and keep the tag (after a restore without the tag file, say);
    - lower: refused, because Android won't update to it;
    - higher: it goes on.
-7. Move it into the inbox as `org.askanen.kromite.apk`, under a name publish ignores until it's whole, and keep the
-   tag; publish.sh does the index and the upload. Nothing of this needs a change on the tower itself.
-   `--check` does every check and stops before this step.
+7. Move it into the inbox as `org.askanen.kromite.apk`, under a name publish ignores until it's whole; publish.sh
+   does the index and the upload. `--check` does every check and stops before this step.
+8. Wait up to 10 minutes for the public index to list the new versionCode, as every app's CI job does, and only then
+   keep the tag. If it isn't listed by then (an upload that keeps failing, or an APK publish.sh refused), the
+   pipeline goes red and the next hour downloads it and tries again.
 
 If any check fails, nothing reaches the store and the pipeline goes red. If askanen ever changes keys for a real
 reason, a person checks it and changes the pin.
@@ -49,8 +54,8 @@ reason, a person checks it and changes the pin.
 The pin is the one signer of three APKs: arm64 of 159.0.8154.115 (Dec 23) and 159.0.8154.59 (Dec 7), and the x64 APK
 the ROM pins by sha256.
 
-Tests: an APK with another signer is refused, an APK with another package is refused, and a release already taken
-stops green.
+Tests: an APK with another signer is refused, an APK with another package is refused, a release already in the
+public store stops green, and one the public store doesn't list in time turns red without keeping its tag.
 
 ## Swapping the file
 
@@ -61,6 +66,10 @@ downloads after.
 
 The F-Droid app sees a wrong hash and is fine again after its next index refresh. Setup has to read the index again
 too before it calls a download bad, for Kromite and every other app in the store.
+
+A failed upload can leave the new index under the old entry.jar, which phones refuse whole, so systemd runs a failed
+publish again every 5 minutes until one goes through, and every boot publishes once. An APK the index leaves out, or
+one with a lower versionCode than its app had, goes to `/srv/fdroid/rejected` and the APK it would replace stays.
 
 ## How fast
 

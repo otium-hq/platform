@@ -16,8 +16,11 @@ in
     # go back the way its request came, or the sender drops it
     table = "off";
     # Reason: main's own routes first (suppress_prefixlength 0 skips only its default), so replies to our containers
-    # and the LAN stay local; the rest goes back through the tunnel
+    # and the LAN stay local; the rest goes back through the tunnel. The rules outlive wg0 when it goes away without
+    # postDown, and adding one twice fails and keeps the tunnel down, so postUp deletes any left over first
     postUp = ''
+      ${ip} rule del priority 100 2> /dev/null || true
+      ${ip} rule del priority 101 2> /dev/null || true
       ${ip} route replace default dev wg0 table 51820
       ${ip} rule add from ${address} lookup main suppress_prefixlength 0 priority 100
       ${ip} rule add from ${address} lookup 51820 priority 101

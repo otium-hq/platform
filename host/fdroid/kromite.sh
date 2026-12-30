@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Takes Kromite's newest GitHub release into our F-Droid store (kromite.md): platform's CI runs it hourly on the
 # tower as gitlab-runner. usage: kromite.sh [--check]   --check does every check and stops before the inbox.
-# Exit 0: taken, or nothing new. Exit 1: refused, and nothing reached the store.
+# Exit 0: the public store lists it, or nothing new. Exit 1: refused, or not in the public store in time.
 set -euo pipefail
 umask 022
 API=${KROMITE_API:-https://api.github.com/repos/askanen/kromite/releases/latest}
@@ -9,7 +9,11 @@ PACKAGE=${KROMITE_PACKAGE:-org.askanen.kromite}
 # SHA-256 of askanen's signing certificate, the same in every release we compared
 SIGNER=${KROMITE_SIGNER:-2fdb406b171cc5e86271e0c46cdf233d7fd60f11240017cf78aaa9ea4e0c0af6}
 STORE=${FDROID_DIR:-/srv/fdroid}
-# The last tag taken, and the downloads while they're checked
+# What phones see: the store's public index
+INDEX=${FDROID_REPO_URL:-https://fdroid.otium.run/repo}/index-v2.json
+# Seconds publish.sh gets to put a new APK in the public index; its upload takes about 75 s
+WAIT=${KROMITE_WAIT:-600}
+# The last tag the public store listed, and the downloads while they're checked
 STATE=${KROMITE_STATE:-$HOME/.local/state/kromite}
 TOOLS=$ANDROID_HOME/build-tools/36.0.0
 ASSET=arm64_ChromePublic.apk
@@ -20,6 +24,8 @@ refuse() { echo "refused: $*" >&2; exit 1; }
 # The first line of aapt2's badging: package: name='…' versionCode='…' …
 badging() { local out; out=$("$TOOLS/aapt2" dump badging "$1"); head -n 1 <<< "$out"; }
 field() { sed -n "s/.* $1='\([^']*\)'.*/\1/p" <<< "$2"; }
+# The versionCodes the public index lists for the package, one a line
+published() { curl -fsSL "$INDEX" | jq -r --arg p "$PACKAGE" '.packages[$p].versions[]?.manifest.versionCode'; }
 
 release=$(curl -fsSL "$API")
 tag=$(jq -er .tag_name <<< "$release")
@@ -47,8 +53,8 @@ apk=$(badging "$work/$ASSET")
 [[ $(field name "$apk") == "$PACKAGE" ]] || refuse "$tag: package $(field name "$apk"), not $PACKAGE"
 code=$(field versionCode "$apk")
 [[ $code =~ ^[0-9]+$ ]] || refuse "$tag: no versionCode in its manifest"
-have=-1
-[[ -e $STORE/repo/$PACKAGE.apk ]] && have=$(field versionCode "$(badging "$STORE/repo/$PACKAGE.apk")")
+have=$(published | sort -n | tail -n 1)
+have=${have:--1}
 # Reason: Android doesn't update to a lower versionCode, and a lower one from upstream needs a person's look
 (( code >= have )) || refuse "$tag: versionCode $code is lower than the store's $have"
 if (( code == have )); then
@@ -61,4 +67,14 @@ echo "$tag: $PACKAGE versionCode $code, sha256 $got, signer $signers"
 # Reason: publish starts on inbox/*.apk, so the APK arrives under a name it ignores and is renamed once it's whole
 mv "$work/$ASSET" "$STORE/inbox/.$PACKAGE.apk.part"
 mv "$STORE/inbox/.$PACKAGE.apk.part" "$STORE/inbox/$PACKAGE.apk"
-echo "$tag" > "$STATE/tag"
+# Reason: the tag is kept only once phones can see the APK. A failed upload or an APK publish.sh refused leaves it
+# unkept, so this run goes red and the next hour tries again
+for ((waited = 0; waited < WAIT; waited += 5)); do
+  if grep -qx "$code" <<< "$(published)"; then
+    echo "$tag: the public store lists versionCode $code"
+    echo "$tag" > "$STATE/tag"
+    exit 0
+  fi
+  sleep 5
+done
+refuse "$tag: the public store doesn't list versionCode $code after ${WAIT}s; see journalctl -u fdroid-publish"

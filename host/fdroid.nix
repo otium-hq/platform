@@ -1,6 +1,7 @@
 # F-Droid publishing on the tower: CI jobs drop APKs into /srv/fdroid/inbox, and a path unit starts publish.sh,
-# which re-signs the index and uploads the repo to S3 for CloudFront. The script, config.yml and the icons are in
-# fdroid/; the key, the repo's APKs and /etc/fdroid.env come back from the backup.
+# which re-signs the index and uploads the repo to S3 for CloudFront; a failed run is tried again, and every boot
+# publishes once. The script, config.yml and the icons are in fdroid/; the key, the repo's APKs and /etc/fdroid.env
+# come back from the backup.
 { pkgs, ... }:
 let
   toolset = import ./toolset.nix pkgs;
@@ -45,7 +46,7 @@ in
   };
   systemd.services.fdroid-publish = {
     # Reason: fdroidserver finds apksigner under ANDROID_HOME's build-tools, and apksigner needs java
-    path = [ pkgs.fdroidserver pkgs.s3cmd pkgs.jdk21 ];
+    path = [ pkgs.fdroidserver pkgs.s3cmd pkgs.jdk21 pkgs.jq ];
     environment = { inherit (toolset.env) ANDROID_HOME JAVA_HOME; };
     serviceConfig = {
       Type = "oneshot";
@@ -55,6 +56,15 @@ in
       # Reason: FDROID_KEYSTORE_PASS, FDROID_KEY_PASS and the bucket's AWS key, from the backup
       EnvironmentFile = "/etc/fdroid.env";
       ExecStart = "${pkgs.runtimeShell} ${./fdroid/publish.sh}";
+      # Reason: an upload cut short can leave a new index under the old entry.jar, and phones then refuse the whole
+      # store, so a failed run is tried again until one goes through
+      Restart = "on-failure";
+      RestartSec = "5min";
     };
+  };
+  # Reason: a run cut short by the tower restarting isn't tried again, so every boot publishes once
+  systemd.timers.fdroid-publish = {
+    wantedBy = [ "timers.target" ];
+    timerConfig.OnBootSec = "2min";
   };
 }

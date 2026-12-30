@@ -27,7 +27,7 @@ systemd-run --user --scope -p MemoryMax=12G -p CPUQuota=800% choom -n 1000 -- \
 `tests/tower.nix` runs `tower.nix` without `tower-hardware.nix`, so no disks and no boot loader. `tests/home.nix`
 runs it with homecloud's server and `home.nix`, a relay and a phone: the apps answer through the tunnel, and a job
 that eats all the memory or fills the disk (`limits.nix`) doesn't stop the home. `tests/fdroid.nix` runs the real
-`fdroid/publish.sh` on an APK from f-droid.org with a throwaway key; only `s3cmd` is a stand-in. `tests/model.nix`
+`fdroid/publish.sh` on APKs from f-droid.org with a throwaway key; only `s3cmd` is a stand-in. `tests/model.nix`
 runs `model.nix` with a stand-in server in place of llama.cpp and the model, which need GPUs and 20 GB.
 
 ## Deploy
