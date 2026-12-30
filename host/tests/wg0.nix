@@ -1,7 +1,8 @@
 # The tower answers at its public address only through the relay's tunnel, large transfers and QUIC included; what
-# it asks for itself leaves through the LAN with its own address, tunnel up or down; and on the LAN port only the
-# LAN opens new connections, over IPv6 too. The router stands in for the site's, as if it forwarded every port to
-# the tower; the relay sits past it, as Hoppy's endpoint does. Keys here are throwaway test keys.
+# it asks for itself leaves through the LAN with its own address, tunnel up or down; the tunnel comes back after wg0
+# went away on its own; and on the LAN port only the LAN opens new connections, over IPv6 too. The router stands in
+# for the site's, as if it forwarded every port to the tower; the relay sits past it, as Hoppy's endpoint does. Keys
+# here are throwaway test keys.
 let
   # Reason: the tower's real port and subnet (cfg.nix), so the firewall rule runs as written
   towerLan = "10.3.4.208";
@@ -135,6 +136,13 @@ in
 
       with subtest("on the LAN port only the LAN gets in"):
           lan_port_only_lan()
+
+      with subtest("the tunnel comes back after wg0 went away without its postDown, which leaves its rules behind"):
+          tower.succeed("ip link del wg0")
+          tower.succeed("systemctl restart wg-quick-wg0.service")
+          relay.wait_until_succeeds("echo | nc -w 2 173.211.12.43 8922 | grep -q SSH-2.0", timeout=60)
+          for priority in [100, 101]:
+              assert tower.succeed(f"ip rule show pref {priority} | wc -l").strip() == "1"
 
       with subtest("with the tunnel down the tower still gets out, and still only the LAN gets in"):
           tower.succeed("systemctl stop wg-quick-wg0.service")

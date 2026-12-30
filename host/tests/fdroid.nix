@@ -1,13 +1,20 @@
 # F-Droid publishing in a VM: the key, tmp/ and /etc/fdroid.env come back from the backup root-owned and become
-# fdroid's, config.yml and the icons come from host/fdroid/, and an APK a CI job drops in the inbox runs publish.sh
-# as fdroid: it signs a new index with the repo's key and uploads in three syncs. S3 is out of reach, so s3cmd only
-# logs. The key and its password are throwaway test values.
+# fdroid's, config.yml and the icons come from host/fdroid/, the store is published once after boot, and an APK a CI
+# job drops in the inbox runs publish.sh as fdroid: it signs a new index with the repo's key and uploads in three
+# syncs. An APK the index can't take, or an older build, leaves the published one in place, also when the run that
+# took it was cut short; a failed upload is tried again. S3 is out of reach, so s3cmd only logs. The key and its
+# password are throwaway test values.
 { hostPkgs, ... }:
 let
   # Reason: a real app from f-droid.org (8.6 KB), so fdroidserver parses and indexes it as it would a CI build
   apk = hostPkgs.fetchurl {
     url = "https://f-droid.org/repo/org.vi_server.red_screen_2.apk";
     sha256 = "5d1131f6c1b93c6bee9731d1b08d60b82e1162e809c2a8595981660a64a0cbbd";
+  };
+  # The same app and signer, one versionCode lower
+  older = hostPkgs.fetchurl {
+    url = "https://f-droid.org/repo/org.vi_server.red_screen_1.apk";
+    sha256 = "02386bb83983d8ca8a1e9d7972f169d9ec4723fd99758a93c6aeb587f4537006";
   };
 in
 {
@@ -20,9 +27,24 @@ in
     virtualisation.memorySize = 2048;
     users.users.gitlab-runner = { isSystemUser = true; group = "gitlab-runner"; };
     users.groups.gitlab-runner = { };
+    environment.systemPackages = [ pkgs.jq ];
+    # Reason: logs each sync instead, and fails it while tmp/s3-down exists, as an upload that can't reach S3.
+    # fdroid runs the real one, and while tmp/cut exists kills publish.sh after it, as a run cut short before its checks
     systemd.services.fdroid-publish.path = lib.mkBefore [
-      (pkgs.writeShellScriptBin "s3cmd" ''echo "$*" >> /srv/fdroid/tmp/s3cmd.log'')
+      (pkgs.writeShellScriptBin "fdroid" ''
+        ${pkgs.fdroidserver}/bin/fdroid "$@"
+        status=$?
+        if [ -e /srv/fdroid/tmp/cut ]; then rm /srv/fdroid/tmp/cut; kill -9 $PPID; fi
+        exit $status
+      '')
+      (pkgs.writeShellScriptBin "s3cmd" ''
+        log=/srv/fdroid/tmp/s3cmd.log
+        if [ -e /srv/fdroid/tmp/s3-down ]; then echo "down $*" >> $log; exit 1; fi
+        echo "$*" >> $log
+      '')
     ];
+    # Reason: the tower waits minutes between tries; the test, a second
+    systemd.services.fdroid-publish.serviceConfig.RestartSec = lib.mkForce "1s";
     # Reason: the backup's files land root-owned before tmpfiles runs, as a restore leaves them; config.yml is the
     # restored copy that host/'s must replace
     system.activationScripts.restoreFdroid.text = ''
@@ -47,16 +69,73 @@ in
         tower.succeed("cmp /srv/fdroid/metadata/run.otium.launcher/en-US/icon.png ${../fdroid/metadata/run.otium.launcher/en-US/icon.png}")
         tower.succeed("cmp /srv/fdroid/metadata/hq.otium.pay.demo/en-US/icon.png ${../fdroid/metadata/hq.otium.pay.demo/en-US/icon.png}")
 
-    with subtest("an APK a job drops in the inbox is published as fdroid: signed index, three syncs to the bucket"):
-        tower.succeed("systemd-run --wait --quiet --uid=gitlab-runner --gid=gitlab-runner cp ${apk} /srv/fdroid/inbox/red.apk")
-        tower.wait_until_succeeds("test \"$(wc -l < /srv/fdroid/tmp/s3cmd.log)\" = 3", timeout=300)
-        tower.wait_until_succeeds("systemctl show -p ActiveState --value fdroid-publish | grep -qx inactive", timeout=30)
+    LOG = "/srv/fdroid/tmp/s3cmd.log"
+
+    def uploads():
+        """The syncs that reached the bucket, oldest first."""
+        return [s for s in tower.succeed(f"cat {LOG} 2> /dev/null || true").splitlines() if not s.startswith("down ")]
+
+    def published(before):
+        """Waits until publish.sh has uploaded once more after `before` syncs and stopped; checks the order of that upload."""
+        tower.wait_until_succeeds(f"test \"$(grep -vc '^down ' {LOG})\" -ge {before + 3}", timeout=300)
+        tower.wait_until_succeeds("systemctl show -p ActiveState --value fdroid-publish | grep -qx inactive", timeout=60)
         tower.succeed("systemctl show -p Result --value fdroid-publish | grep -qx success")
+        last = uploads()[-3:]
+        assert all(s.startswith("sync ") and s.endswith(" repo/ s3://otium-fdroid/repo/") for s in last), last
+        assert "--delete-removed" in last[2] and "--delete-removed" not in last[0] + last[1], last
+
+    def drop(source, s3_down=False):
+        """Drops source as red.apk the way a CI job does and waits until it's published; with s3_down, the first
+        upload fails."""
+        before = len(uploads())
+        if s3_down:
+            tower.succeed("touch /srv/fdroid/tmp/s3-down")
+        tower.succeed(f"systemd-run --wait --quiet --uid=gitlab-runner --gid=gitlab-runner cp {source} /srv/fdroid/inbox/red.apk")
+        if s3_down:
+            tower.wait_until_succeeds(f"grep -q '^down ' {LOG}", timeout=300)
+            tower.succeed("rm /srv/fdroid/tmp/s3-down")
+        published(before)
+
+    def listed():
+        """The versionCodes the index lists for red.apk."""
+        return tower.succeed("jq -r '.packages[].versions[] | select(.file.name == \"/red.apk\") | .manifest.versionCode' "
+                             "/srv/fdroid/repo/index-v2.json").split()
+
+    with subtest("after boot the store is published once, with nothing in the inbox"):
+        published(0)
+        tower.succeed("test -f /srv/fdroid/repo/entry.jar")
+
+    with subtest("an APK a job drops in the inbox is published as fdroid: signed index, three syncs to the bucket"):
+        drop("${apk}")
         tower.succeed("test -f /srv/fdroid/repo/red.apk && test -z \"$(ls /srv/fdroid/inbox)\"")
         tower.succeed("test -f /srv/fdroid/repo/entry.jar && test -f /srv/fdroid/repo/index-v1.jar")
         tower.succeed("stat -c %U /srv/fdroid/metadata/org.vi_server.red_screen.yml | grep -qx fdroid")
-        syncs = tower.succeed("cat /srv/fdroid/tmp/s3cmd.log").splitlines()
-        assert all(s.startswith("sync ") and s.endswith(" repo/ s3://otium-fdroid/repo/") for s in syncs), syncs
-        assert "--delete-removed" in syncs[2] and "--delete-removed" not in syncs[0] + syncs[1], syncs
+        assert listed() == ["2"]
+
+    with subtest("an APK the index can't take is set aside, and the one it would replace stays published"):
+        tower.succeed("head -c 4000 ${apk} > /tmp/broken.apk && chmod 644 /tmp/broken.apk")
+        drop("/tmp/broken.apk")
+        tower.succeed("cmp /srv/fdroid/repo/red.apk ${apk} && cmp /srv/fdroid/rejected/red.apk /tmp/broken.apk")
+        assert listed() == ["2"]
+
+    with subtest("an older build is set aside, and the newer one stays published"):
+        drop("${older}")
+        tower.succeed("cmp /srv/fdroid/repo/red.apk ${apk} && cmp /srv/fdroid/rejected/red.apk ${older}")
+        assert listed() == ["2"]
+
+    with subtest("a run cut short after indexing an older build is checked on the retry: the newer one stays published"):
+        tower.succeed("rm -f /srv/fdroid/rejected/* && touch /srv/fdroid/tmp/cut")
+        drop("${older}")
+        tower.succeed("cmp /srv/fdroid/repo/red.apk ${apk} && cmp /srv/fdroid/rejected/red.apk ${older}")
+        assert listed() == ["2"]
+
+    def restarts():
+        return int(tower.succeed("systemctl show -p NRestarts --value fdroid-publish"))
+
+    with subtest("a failed upload is tried again until the bucket has it all"):
+        drop("${apk}", s3_down=True)
+        # Reason: systemd counts restarts from the last start asked for, here the inbox's, so any is this run's
+        assert restarts() >= 1
+        assert listed() == ["2"]
   '';
 }
