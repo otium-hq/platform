@@ -13,6 +13,7 @@ let
     openclaw = "readyz";
     paperless = "accounts/login/";
     radicale = ".web/";
+    wger = "api/v2/version/";
   };
   domains = [ "example.org" "signup.example.org" ] ++ map (site: "${site}.example.org") (builtins.attrNames sites);
   probe = hostPkgs.dockerTools.buildImage { name = "probe"; tag = "test"; copyToRoot = [ hostPkgs.busybox ]; };
@@ -101,7 +102,7 @@ in
         phone.succeed("ip route get ${public} | grep ' via '")  # by the relay, not straight to the tower
         for port in [80, 443]:
             phone.succeed(f"nc -z -w 5 ${public} {port}")
-        for port in [2586, 5232, 5432, 8008, 8010, 8787, 8788, 18789]:
+        for port in [2586, 5232, 5432, 8008, 8010, 8011, 8787, 8788, 18789]:
             phone.fail(f"nc -z -w 2 ${public} {port}")
 
     with subtest("without a backup nothing fails, and the owner gets no message about it, not even after a week"):
