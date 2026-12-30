@@ -98,7 +98,8 @@ in
     tower.wait_for_unit("owner-accounts.service", timeout=900)
 
     with subtest("every app answers over HTTPS at the public address, through the tunnel, and nothing else does"):
-        every_app_answers(180)
+        # Reason: OpenClaw starts last, after wger's first start and its connector; homecloud's tests give it 300 s too
+        every_app_answers(300)
         phone.succeed("ip route get ${public} | grep ' via '")  # by the relay, not straight to the tower
         for port in [80, 443]:
             phone.succeed(f"nc -z -w 5 ${public} {port}")
