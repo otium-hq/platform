@@ -3,7 +3,7 @@
 {
   # Reason: containers start in ci.slice by default (limits.nix), and these aren't CI's. By name, because reading the list of
   # containers in here would never end; tests/home.nix fails when one is missing
-  virtualisation.oci-containers.containers = lib.genAttrs [ "model-router" "ntfy" "openclaw" "paperless" "radicale" "synapse" ] (_: {
+  virtualisation.oci-containers.containers = lib.genAttrs [ "model-router" "ntfy" "openclaw" "paperless" "radicale" "synapse" "wger" "wger-mcp" ] (_: {
     extraOptions = [ "--cgroup-parent=system.slice" ];
   });
   # The agents think with the tower's own model (model.nix), which is in the home, so it may see real names
