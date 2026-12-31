@@ -5,10 +5,10 @@
 pkgs:
 let
   android = pkgs.androidenv.composeAndroidPackages {
-    platformVersions = [ "33" "34" "35" "37.0" "37.2" ];
+    platformVersions = [ "33" "34" "35" "36" "37.0" "37.2" ];
     buildToolsVersions = [ "34.0.0" "35.0.0" "36.0.0" ];
     includeNDK = true;
-    ndkVersions = [ "26.1.10909125" ];
+    ndkVersions = [ "26.1.10909125" "27.1.12297006" ];
     cmakeVersions = [ "3.22.1" ];
     # Reason: the React Native repos' Detox tests boot an AVD of this image
     includeEmulator = true;
