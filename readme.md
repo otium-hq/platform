@@ -43,7 +43,7 @@ sequenceDiagram
     participant phone
     participant dgx_spark
 
-    order_station ->> router: apply homecloud's router/ with the home's values
+    order_station ->> router: flash homecloud's router image, the same one for every home
     order_station ->> home_server: write the homecloud image + the home's values to its drive
     order_station ->> phone: flash the signed ROM + the pairing (domain, enrol token), relock the bootloader
     opt DGX Spark
