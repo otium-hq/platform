@@ -18,6 +18,6 @@ kromite:
   stage: store
   resource_group: kromite
   script:
-    - bash host/fdroid/kromite.sh
+    - bash host/fdroid/github-app.sh
   rules:
     - if: $CI_PIPELINE_SOURCE == "schedule" && $SCHEDULE == "kromite"
