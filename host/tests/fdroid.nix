@@ -1,9 +1,9 @@
 # F-Droid publishing in a VM: the key, tmp/ and /etc/fdroid.env come back from the backup root-owned and become
-# fdroid's, config.yml and the icons come from host/fdroid/, the store is published once after boot, and an APK a CI
-# job drops in the inbox runs publish.sh as fdroid: it signs a new index with the repo's key and uploads in three
-# syncs. An APK the index can't take, or an older build, leaves the published one in place, also when the run that
-# took it was cut short; a failed upload is tried again. S3 is out of reach, so s3cmd only logs. The key and its
-# password are throwaway test values.
+# fdroid's, config.yml, the icons and the GitHub apps' metadata come from host/fdroid/, the store is published once
+# after boot (which reads that metadata), and an APK a CI job drops in the inbox runs publish.sh as fdroid: it signs a
+# new index with the repo's key and uploads in three syncs. An APK the index can't take, or an older build, leaves the
+# published one in place, also when the run that took it was cut short; a failed upload is tried again. S3 is out of
+# reach, so s3cmd only logs. The key and its password are throwaway test values.
 { hostPkgs, ... }:
 let
   # Reason: a real app from f-droid.org (8.6 KB), so fdroidserver parses and indexes it as it would a CI build
@@ -62,13 +62,13 @@ in
   testScript = ''
     tower.wait_for_unit("multi-user.target")
 
-    with subtest("restored files become fdroid's; config.yml and the icons are host/'s"):
+    with subtest("restored files become fdroid's; config.yml, the icons and the GitHub apps' metadata are host/'s"):
         for f, owner in [("repo", "fdroid 755"), ("metadata", "fdroid 755"), ("tmp", "fdroid 755"), ("keystore.p12", "fdroid 600"), ("config.yml", "fdroid 600"), ("inbox", "gitlab-runner 2775"), ("srclibs", "fdroid 755"), ("rejected", "fdroid 755"), ("tmp/restored", "fdroid 600")]:
             tower.succeed("stat -L -c '%U %a' /srv/fdroid/" + f + " | grep -qx '" + owner + "'")
         tower.succeed("cmp /srv/fdroid/config.yml ${../fdroid/config.yml}")
-        tower.succeed("cmp /srv/fdroid/metadata/run.otium.launcher/en-US/icon.png ${../fdroid/metadata/run.otium.launcher/en-US/icon.png}")
-        tower.succeed("cmp /srv/fdroid/metadata/hq.otium.pay.demo/en-US/icon.png ${../fdroid/metadata/hq.otium.pay.demo/en-US/icon.png}")
-        tower.succeed("cmp /srv/fdroid/metadata/org.askanen.kromite/en-US/icon.png ${../fdroid/metadata/org.askanen.kromite/en-US/icon.png}")
+        for f in ["run.otium.launcher/en-US/icon.png", "hq.otium.pay.demo/en-US/icon.png", "org.askanen.kromite/en-US/icon.png",
+                  "com.x8bit.bitwarden/en-US/icon.png", "org.askanen.kromite.yml", "com.x8bit.bitwarden.yml"]:
+            tower.succeed(f"cmp /srv/fdroid/metadata/{f} ${../fdroid/metadata}/{f}")
 
     LOG = "/srv/fdroid/tmp/s3cmd.log"
 
