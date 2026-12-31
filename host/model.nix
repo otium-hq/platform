@@ -21,9 +21,12 @@ in
     volumes = [ "${model}:/models/${file}:ro" ];
     # Reason: without --alias the API names the model by its file path, so OpenClaw, asking for "glimmer", reports a
     # route change in the owner's chat. The name changes nothing in the answers. -cram: a paused chat's saved state is
-    # 0.5 to 2.8 GB, and one that doesn't fit is read again later, 10 to 14 s for each 10k tokens
+    # 0.5 to 2.8 GB, and one that doesn't fit is read again later, 10 to 14 s for each 10k tokens. -ctxcp, -cms: a chat
+    # keeps up to 12 restore points of 78 MiB instead of 32, thinned out so the one at the end of the instructions stays
     cmd = [ "-m" "/models/${file}" "--alias" "glimmer" "--host" "0.0.0.0" "--port" "8080" "-c" "131072" "-np" "1"
-      "-ngl" "all" "-ts" "1,1" "-fit" "off" "-cram" "5120" "--offline" "--no-ui" "--metrics" ];
+      "-ngl" "all" "-ts" "1,1" "-fit" "off" "-cram" "5120" "-ctxcp" "12" "-cms" "256" "--offline" "--no-ui" "--metrics"
+      "-lv" "4" # for the first day after -ctxcp, so the log says how many chats fit; out again at the next restart
+    ];
     ports = [ "172.17.0.1:18080:8080" ];
     devices = [ "nvidia.com/gpu=all" ];
     # Reason: it's the home's, and Docker puts containers in ci.slice unless told (limits.nix). 11g, swap-free: with the
