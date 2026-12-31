@@ -14,6 +14,8 @@ in
     services = lib.genAttrs cfg.runners (name: {
       executor = "shell";
       authenticationTokenConfigFile = "/etc/gitlab-runner/${name}.env";
+      # Reason: one job's docker logout cuts off another job's push when they share ~/.docker; the runner expands this per job
+      environmentVariables.DOCKER_CONFIG = "$RUNNER_TEMP_PROJECT_DIR/docker";
     });
   };
   systemd.services.gitlab-runner = {
