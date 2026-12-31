@@ -34,7 +34,9 @@ runs `model.nix` with a stand-in server in place of llama.cpp and the model, whi
 
 From a copy of host/ on the tower, while no job runs. A change that only needs a restart of services:
 `sudo nixos-rebuild switch --flake ./host#tower`. After a change of Caddy's CA, also `sudo systemctl restart caddy`:
-a reload keeps the certificates it has, since Caddy counts one public CA the same as another. A change to the
+a reload keeps the certificates it has, since Caddy counts one public CA the same as another. After a change of the
+toolset, also `sudo systemctl restart gitlab-runner` while no job runs: a switch only reloads the runner, which
+takes its new runners but keeps the environment it started with, so jobs would still get the old tools. A change to the
 kernel, its modules or the boot boots once first, under the BMC's watchdog. If the new system hangs, or comes up
 without wg0 or sshd, nobody can stop the timer: 15 min after it's armed the BMC hard-resets the tower, and the
 boot lands back on the running system. A restart doesn't stop the timer; firing does, so it resets only once:
