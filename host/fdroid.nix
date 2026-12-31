@@ -2,7 +2,7 @@
 # which re-signs the index and uploads the repo to S3 for CloudFront; a failed run is tried again, and every boot
 # publishes once. The script, config.yml, the icons and the GitHub apps' metadata are in fdroid/; the key, the repo's
 # APKs and /etc/fdroid.env come back from the backup.
-{ pkgs, ... }:
+{ lib, pkgs, ... }:
 let
   toolset = import ./toolset.nix pkgs;
 in
@@ -30,25 +30,20 @@ in
     # Reason: the restore brings fdroidserver's caches in tmp/ root-owned, and every publish rewrites them
     "Z /srv/fdroid/tmp - fdroid fdroid -"
     "L+ /srv/fdroid/config.yml - - - - /etc/fdroid/config.yml"
-    # Reason: fdroidserver's legacy icon buckets cap at 192px, so these apps carry a 512px icon in metadata/. The
-    # folders are fdroid's like metadata/ itself: tmpfiles won't make root's folders inside a user's
-    "d /srv/fdroid/metadata/run.otium.launcher 0755 fdroid fdroid -"
-    "d /srv/fdroid/metadata/run.otium.launcher/en-US 0755 fdroid fdroid -"
-    "d /srv/fdroid/metadata/hq.otium.pay.demo 0755 fdroid fdroid -"
-    "d /srv/fdroid/metadata/hq.otium.pay.demo/en-US 0755 fdroid fdroid -"
-    "d /srv/fdroid/metadata/org.askanen.kromite 0755 fdroid fdroid -"
-    "d /srv/fdroid/metadata/org.askanen.kromite/en-US 0755 fdroid fdroid -"
-    "d /srv/fdroid/metadata/com.x8bit.bitwarden 0755 fdroid fdroid -"
-    "d /srv/fdroid/metadata/com.x8bit.bitwarden/en-US 0755 fdroid fdroid -"
-    "L+ /srv/fdroid/metadata/run.otium.launcher/en-US/icon.png - - - - ${./fdroid/metadata/run.otium.launcher/en-US/icon.png}"
-    "L+ /srv/fdroid/metadata/hq.otium.pay.demo/en-US/icon.png - - - - ${./fdroid/metadata/hq.otium.pay.demo/en-US/icon.png}"
-    "L+ /srv/fdroid/metadata/org.askanen.kromite/en-US/icon.png - - - - ${./fdroid/metadata/org.askanen.kromite/en-US/icon.png}"
-    "L+ /srv/fdroid/metadata/com.x8bit.bitwarden/en-US/icon.png - - - - ${./fdroid/metadata/com.x8bit.bitwarden/en-US/icon.png}"
     # Reason: the GPL apps we take from GitHub carry their licence and source address. fdroidserver writes a metadata
     # file only for an app that has none, so host/'s stays as it is
     "L+ /srv/fdroid/metadata/org.askanen.kromite.yml - - - - ${./fdroid/metadata/org.askanen.kromite.yml}"
     "L+ /srv/fdroid/metadata/com.x8bit.bitwarden.yml - - - - ${./fdroid/metadata/com.x8bit.bitwarden.yml}"
     "z /srv/fdroid/keystore.p12 0600 fdroid fdroid -"
+  ]
+  # Reason: fdroidserver can't draw an adaptive XML icon and caps the others at 192px, so these apps carry a 512px icon in
+  # metadata/. The folders are fdroid's like metadata/ itself: tmpfiles won't make root's folders inside a user's
+  ++ lib.concatMap (app: [
+    "d /srv/fdroid/metadata/${app} 0755 fdroid fdroid -"
+    "d /srv/fdroid/metadata/${app}/en-US 0755 fdroid fdroid -"
+    "L+ /srv/fdroid/metadata/${app}/en-US/icon.png - - - - ${./fdroid/metadata/${app}/en-US/icon.png}"
+  ]) [
+    "com.x8bit.bitwarden" "hq.otium.pay.demo" "org.askanen.kromite" "run.otium.launcher" "run.otium.mercury" "run.otium.setup"
   ];
   systemd.paths.fdroid-publish = {
     wantedBy = [ "paths.target" ];

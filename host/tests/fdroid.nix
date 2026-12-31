@@ -67,7 +67,8 @@ in
             tower.succeed("stat -L -c '%U %a' /srv/fdroid/" + f + " | grep -qx '" + owner + "'")
         tower.succeed("cmp /srv/fdroid/config.yml ${../fdroid/config.yml}")
         for f in ["run.otium.launcher/en-US/icon.png", "hq.otium.pay.demo/en-US/icon.png", "org.askanen.kromite/en-US/icon.png",
-                  "com.x8bit.bitwarden/en-US/icon.png", "org.askanen.kromite.yml", "com.x8bit.bitwarden.yml"]:
+                  "com.x8bit.bitwarden/en-US/icon.png", "run.otium.mercury/en-US/icon.png", "run.otium.setup/en-US/icon.png",
+                  "org.askanen.kromite.yml", "com.x8bit.bitwarden.yml"]:
             tower.succeed(f"cmp /srv/fdroid/metadata/{f} ${../fdroid/metadata}/{f}")
 
     LOG = "/srv/fdroid/tmp/s3cmd.log"
