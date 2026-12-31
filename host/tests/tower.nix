@@ -102,6 +102,8 @@ in
         tower.succeed("d=$(systemctl show -p Environment gitlab-runner | grep -o 'SSL_CERT_FILE=[^ ]*' | cut -d= -f2); grep -q 'BEGIN CERTIFICATE' \"$d\"")
         # Reason: the React Native repos' Detox tests boot an AVD of the API 33 Play image on the SDK's emulator
         tower.succeed("d=$(systemctl show -p Environment gitlab-runner | grep -o 'ANDROID_HOME=[^ ]*' | cut -d= -f2); test -x \"$d/emulator/emulator\" && test -d \"$d/system-images/android-33/google_apis_playstore/x86_64\"")
+        # Reason: React Native 0.81 builds against API 36 with NDK 27.1
+        tower.succeed("d=$(systemctl show -p Environment gitlab-runner | grep -o 'ANDROID_HOME=[^ ]*' | cut -d= -f2); test -d \"$d/platforms/android-36\" && test -d \"$d/ndk/27.1.12297006\"")
         tower.succeed("stat -c %U /srv/rom | grep -qx gitlab-runner")
 
     with subtest("the runner takes eight jobs at once"):
