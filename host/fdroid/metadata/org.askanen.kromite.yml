@@ -1,0 +1,9 @@
+# Kromite's entry in our store; fdroid.nix links it into /srv/fdroid/metadata. GPL-3.0 asks whoever hands out the
+# program to say where its source is, so the licence and the source address sit next to the APK
+Categories:
+  - fdroid
+# Reason: as in fdroidserver's own skeleton: it marks a version above this Beta, and phones skip Beta
+CurrentVersionCode: 2147483647
+License: GPL-3.0-only
+Name: Kromite
+SourceCode: https://github.com/askanen/kromite

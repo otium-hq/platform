@@ -1,7 +1,7 @@
 # F-Droid publishing on the tower: CI jobs drop APKs into /srv/fdroid/inbox, and a path unit starts publish.sh,
 # which re-signs the index and uploads the repo to S3 for CloudFront; a failed run is tried again, and every boot
-# publishes once. The script, config.yml and the icons are in fdroid/; the key, the repo's APKs and /etc/fdroid.env
-# come back from the backup.
+# publishes once. The script, config.yml, the icons and the GitHub apps' metadata are in fdroid/; the key, the repo's
+# APKs and /etc/fdroid.env come back from the backup.
 { pkgs, ... }:
 let
   toolset = import ./toolset.nix pkgs;
@@ -38,9 +38,16 @@ in
     "d /srv/fdroid/metadata/hq.otium.pay.demo/en-US 0755 fdroid fdroid -"
     "d /srv/fdroid/metadata/org.askanen.kromite 0755 fdroid fdroid -"
     "d /srv/fdroid/metadata/org.askanen.kromite/en-US 0755 fdroid fdroid -"
+    "d /srv/fdroid/metadata/com.x8bit.bitwarden 0755 fdroid fdroid -"
+    "d /srv/fdroid/metadata/com.x8bit.bitwarden/en-US 0755 fdroid fdroid -"
     "L+ /srv/fdroid/metadata/run.otium.launcher/en-US/icon.png - - - - ${./fdroid/metadata/run.otium.launcher/en-US/icon.png}"
     "L+ /srv/fdroid/metadata/hq.otium.pay.demo/en-US/icon.png - - - - ${./fdroid/metadata/hq.otium.pay.demo/en-US/icon.png}"
     "L+ /srv/fdroid/metadata/org.askanen.kromite/en-US/icon.png - - - - ${./fdroid/metadata/org.askanen.kromite/en-US/icon.png}"
+    "L+ /srv/fdroid/metadata/com.x8bit.bitwarden/en-US/icon.png - - - - ${./fdroid/metadata/com.x8bit.bitwarden/en-US/icon.png}"
+    # Reason: the GPL apps we take from GitHub carry their licence and source address. fdroidserver writes a metadata
+    # file only for an app that has none, so host/'s stays as it is
+    "L+ /srv/fdroid/metadata/org.askanen.kromite.yml - - - - ${./fdroid/metadata/org.askanen.kromite.yml}"
+    "L+ /srv/fdroid/metadata/com.x8bit.bitwarden.yml - - - - ${./fdroid/metadata/com.x8bit.bitwarden.yml}"
     "z /srv/fdroid/keystore.p12 0600 fdroid fdroid -"
   ];
   systemd.paths.fdroid-publish = {
