@@ -1,24 +1,36 @@
 #!/usr/bin/env bash
-# Takes Kromite's newest GitHub release into our F-Droid store (kromite.md): platform's CI runs it hourly on the
-# tower as gitlab-runner. usage: kromite.sh [--check]   --check does every check and stops before the inbox.
+# Takes an app's newest GitHub release into our F-Droid store (github-apps.md): platform's CI runs it hourly on the
+# tower as gitlab-runner, one job per app in github-apps.json. usage: github-app.sh <app> [--check]
+#   --check does every check and stops before the inbox.
 # Exit 0: the public store lists it, or nothing new. Exit 1: refused, or not in the public store in time.
 set -euo pipefail
 umask 022
-API=${KROMITE_API:-https://api.github.com/repos/askanen/kromite/releases/latest}
-PACKAGE=${KROMITE_PACKAGE:-org.askanen.kromite}
-# SHA-256 of askanen's signing certificate, the same in every release we compared
-SIGNER=${KROMITE_SIGNER:-2fdb406b171cc5e86271e0c46cdf233d7fd60f11240017cf78aaa9ea4e0c0af6}
+APP=${1:?usage: github-app.sh <app> [--check]}
+APPS=${GITHUB_APPS:-$(dirname "$0")/github-apps.json}
+# The app's value for key, a string
+value() {
+  jq -er --arg app "$APP" --arg key "$1" '.[$app][$key] | strings' "$APPS" ||
+    { echo "$APPS has no $1 for $APP" >&2; exit 1; }
+}
+REPO=$(value repo)
+# A regex the release's tag must match; empty takes every release
+TAG=$(value tag)
+ASSET=$(value apk)
+SUMS=$(value sums)
+PACKAGE=$(value package)
+# SHA-256 of the app's signing certificate, the one in every release we compared
+SIGNER=$(value signer)
+API=${GITHUB_API:-https://api.github.com}
 STORE=${FDROID_DIR:-/srv/fdroid}
 # What phones see: the store's public index
 INDEX=${FDROID_REPO_URL:-https://fdroid.otium.run/repo}/index-v2.json
-# Seconds publish.sh gets to put a new APK in the public index; its upload takes about 75 s
-WAIT=${KROMITE_WAIT:-600}
+# Seconds publish.sh gets to put a new APK in the public index; Kromite's upload takes about 75 s
+WAIT=${GITHUB_APPS_WAIT:-600}
 # The last tag the public store listed, and the downloads while they're checked
-STATE=${KROMITE_STATE:-$HOME/.local/state/kromite}
+STATE=${GITHUB_APPS_STATE:-$HOME/.local/state}/$APP
 TOOLS=$ANDROID_HOME/build-tools/36.0.0
-ASSET=arm64_ChromePublic.apk
 check=false
-[[ ${1:-} == --check ]] && check=true
+[[ ${2:-} == --check ]] && check=true
 
 refuse() { echo "refused: $*" >&2; exit 1; }
 # The first line of aapt2's badging: package: name='…' versionCode='…' …
@@ -27,9 +39,15 @@ field() { sed -n "s/.* $1='\([^']*\)'.*/\1/p" <<< "$2"; }
 # The versionCodes the public index lists for the package, one a line
 published() { curl -fsSL "$INDEX" | jq -r --arg p "$PACKAGE" '.packages[$p].versions[]?.manifest.versionCode'; }
 
-release=$(curl -fsSL "$API")
+releases=$(curl -fsSL "$API/repos/$REPO/releases")
+# Reason: GitHub lists the newest first. A repo can release more than one app (Bitwarden's -bwa tags are its
+# authenticator), and a release can lack the APK (Bitwarden's 2026.4.1), so the latest isn't always the one
+release=$(jq -ec --arg tag "$TAG" --arg apk "$ASSET" --arg sums "$SUMS" 'first(.[]
+  | select((.draft or .prerelease | not) and (.tag_name | test($tag))
+    and any(.assets[]; .name == $apk) and any(.assets[]; .name == $sums)))' <<< "$releases") ||
+  refuse "no release of $REPO has a tag matching '$TAG', $ASSET and $SUMS"
 tag=$(jq -er .tag_name <<< "$release")
-# Reason: the tag spares an hourly 369 MB download; the versionCode below is what decides
+# Reason: the tag spares an hourly download (Kromite's APK is 369 MB); the versionCode below is what decides
 if [[ $(cat "$STATE/tag" 2> /dev/null) == "$tag" ]]; then
   echo "$tag: already taken"
   exit 0
@@ -39,11 +57,13 @@ mkdir -p "$STATE"
 work=$(mktemp -d "$STATE/work.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 curl -fsSL -o "$work/$ASSET" "$(url "$ASSET")"
-curl -fsSL -o "$work/SHA256SUMS" "$(url SHA256SUMS)"
+curl -fsSL -o "$work/sums" "$(url "$SUMS")"
 
-want=$(awk -v name="$ASSET" '$2 == name || $2 == "*" name { print $1 }' "$work/SHA256SUMS")
+# Reason: Kromite's SHA256SUMS names the file, Bitwarden's the path it was built at
+want=$(awk -v name="$ASSET" '{ file = $2; sub(/^\*/, "", file); sub(/.*\//, "", file) } file == name { print $1 }' \
+  "$work/sums")
 got=$(sha256sum "$work/$ASSET" | cut -d ' ' -f 1)
-[[ -n $want && $got == "$want" ]] || refuse "$tag: sha256 $got, SHA256SUMS says ${want:-nothing}"
+[[ -n $want && $got == "$want" ]] || refuse "$tag: sha256 $got, $SUMS says ${want:-nothing}"
 certs=$("$TOOLS/apksigner" verify --print-certs "$work/$ASSET") || refuse "$tag: the signature doesn't verify"
 # Reason: every signer must be the pinned one; a second signer could sign updates just as well
 signers=$(sed -n 's/^Signer #[0-9]* certificate SHA-256 digest: //p' <<< "$certs" | sort -u)

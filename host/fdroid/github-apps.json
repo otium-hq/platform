@@ -1,0 +1,18 @@
+{
+  "kromite": {
+    "repo": "askanen/kromite",
+    "tag": "",
+    "apk": "arm64_ChromePublic.apk",
+    "sums": "SHA256SUMS",
+    "package": "org.askanen.kromite",
+    "signer": "2fdb406b171cc5e86271e0c46cdf233d7fd60f11240017cf78aaa9ea4e0c0af6"
+  },
+  "bitwarden": {
+    "repo": "bitwarden/android",
+    "tag": "-bwpm$",
+    "apk": "com.x8bit.bitwarden-fdroid.apk",
+    "sums": "com.x8bit.bitwarden-fdroid.apk-sha256.txt",
+    "package": "com.x8bit.bitwarden",
+    "signer": "de6ec91431557995297bf3e65bc80349bc603a04708160618c86bc9994171c90"
+  }
+}
