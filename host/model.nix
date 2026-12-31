@@ -25,6 +25,9 @@ in
     # keeps up to 12 restore points of 78 MiB instead of 32, thinned out so the one at the end of the instructions stays
     cmd = [ "-m" "/models/${file}" "--alias" "glimmer" "--host" "0.0.0.0" "--port" "8080" "-c" "131072" "-np" "1"
       "-ngl" "all" "-ts" "1,1" "-fit" "off" "-cram" "5120" "-ctxcp" "12" "-cms" "256" "--offline" "--no-ui" "--metrics"
+      # Reason: now and then it thinks in circles for 20 minutes. Finished requests thought under 2,500 tokens;
+      # past 4096 the server ends the thinking, and it has to answer
+      "--reasoning-budget" "4096"
       "-lv" "4" # for the first day after -ctxcp, so the log says how many chats fit; out again at the next restart
     ];
     ports = [ "172.17.0.1:18080:8080" ];
