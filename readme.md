@@ -13,6 +13,7 @@ flowchart TD
     subgraph host ["platform host"]
         gitlab_runner
         fdroid_publish
+        publish_ota
         update_server
         caddy
     end
@@ -24,14 +25,16 @@ flowchart TD
     gitlab_runner -- APKs into the inbox --> fdroid_publish
     gitlab_runner -- signed releases --> update_server
     fdroid_publish -- the signed repo --> delivery
-    update_server -- OTA zips and builds lists --> delivery
+    publish_ota -- one named phone build --> delivery
     update_server -- homecloud releases --> caddy
 
     delivery -- fdroid.otium.run, ota.otium.run --> phones
     caddy -- https --> home_servers
 ```
 
-> update_server: phone OTAs and homecloud releases, staged 1% → 10% → 50% → 100%, halted by a failed result; the latest ROM per device, and the device list the website's downloads page reads
+> update_server: homecloud releases, staged 1% → 10% → 50% → 100%, halted by a failed result; the latest ROM per device, and the device list the website's downloads page reads
+>
+> publish_ota: a phone build that passed its tests goes out by hand, one named build to every phone at once (`delivery/`)
 
 ### Order: flash and pair
 
