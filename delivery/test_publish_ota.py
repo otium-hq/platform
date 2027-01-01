@@ -83,7 +83,7 @@ class PublishTest(unittest.TestCase):
     def setUp(self) -> None:
         self.folder = Path(tempfile.mkdtemp())
         self.list_key = "api/v2/devices/shiba/builds"
-        for sub in ("device", "older", "type", "raised", "first", "missing"):
+        for sub in ("device", "older", "type", "raised", "lowered", "first", "missing"):
             (self.folder / sub).mkdir()
 
     def test_the_zip_goes_up_before_the_list_and_old_zips_go_once_the_list_no_longer_names_them(self) -> None:
@@ -136,12 +136,13 @@ class PublishTest(unittest.TestCase):
                     publish_ota.publish(path, bucket)
                 self.assertEqual(bucket.changes, [])
 
-    def test_a_build_that_could_leave_a_phone_one_slot_is_refused_before_anything_goes_up(self) -> None:
+    def test_a_build_that_could_cost_a_phone_a_slot_is_refused_before_anything_goes_up(self) -> None:
         last = listed(BASE - 100) | {"rollback": dict.fromkeys(ROLLBACK, 4)}
-        cases = {"higher than the build before": ([last], ROLLBACK | {"gsa": 5}, "from 4 to 5"),
+        cases = {"higher than the build before": ([last], dict.fromkeys(ROLLBACK, 4) | {"gsa": 5}, "from 4 to 5"),
+                 "lower than the build before": ([last], dict.fromkeys(ROLLBACK, 4) | {"abl": 3}, "from 4 to 3"),
                  "higher than phones start with": ([], ROLLBACK | {"bl1": 4}, "from 3 to 4"),
                  "a part whose version can't be read": ([last], {k: v for k, v in ROLLBACK.items() if k != "tzsw"}, "tzsw")}
-        for (case, (before, rollback, words)), sub in zip(cases.items(), ("raised", "first", "missing")):
+        for (case, (before, rollback, words)), sub in zip(cases.items(), ("raised", "lowered", "first", "missing")):
             with self.subTest(case):
                 # Arrange
                 bucket = FakeBucket({self.list_key: json.dumps(before).encode()})

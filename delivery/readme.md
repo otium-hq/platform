@@ -53,7 +53,7 @@ sequenceDiagram
     participant phone
     publish_ota ->> s3: the current list
     publish_ota ->> publish_ota: refuse a zip of another device, type, or not newer than the list
-    publish_ota ->> publish_ota: refuse a zip that raises Google's rollback version, or doesn't show it
+    publish_ota ->> publish_ota: refuse a zip that changes Google's rollback version, or doesn't show it
     publish_ota ->> s3: the zip
     publish_ota ->> s3: the list: the new build and the one before
     publish_ota ->> s3: delete the zips the list no longer names
@@ -63,9 +63,9 @@ sequenceDiagram
 > the one before stays listed: the Updater deletes a half-done download of any build the list stops naming
 
 Google's boot parts carry a rollback version. A phone that starts a higher one takes it over into its fuses and never
-starts a lower one again, and an update only writes the slot that isn't running, so the other slot would be dead.
-`rollback` in the list holds the version of each part, and the next build is compared with it; a device's first build
-is compared with `FIRST_ROLLBACK`.
+starts a lower one again. An update only writes the slot that isn't running, so a higher version kills the other slot,
+and a lower one the slot it's written to. `rollback` in the list holds the version of each part, and the next build
+has to have the same; a device's first build is compared with `FIRST_ROLLBACK`.
 
 ## Run
 

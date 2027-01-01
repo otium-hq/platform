@@ -4,8 +4,8 @@
 Run by hand on the tower, for a build that passed its tests (readme.md). Uploads the zip, then the device's builds
 list naming it and the build before it, then deletes the zips the list no longer names, so a phone never reads a
 list whose zip isn't there yet. Refuses a zip that no phone would take: built for another device than its name says,
-not newer than the newest listed, or of another release type than our phones'. And one that raises Google's rollback
-version, or doesn't show it: a phone that starts it could never start its other slot again.
+not newer than the newest listed, or of another release type than our phones'. And one that changes Google's
+rollback version, or doesn't show it: a phone could lose one of its slots for good.
 """
 import bz2
 import hashlib
@@ -170,9 +170,10 @@ def publish(path: Path, store: Store) -> list[dict]:
     assert not listed or new["datetime"] > listed[0]["datetime"], f"{path.name} isn't newer than {key(listed[0])}"
     before = listed[0]["rollback"] if listed else dict.fromkeys(BOOT_PARTS, FIRST_ROLLBACK[device])
     for part, version in new["rollback"].items():
-        assert version <= before[part], (
-            f"This build raises Google's rollback version from {before[part]} to {version}. Phones could then start "
-            "from one slot only. Update both slots by cable first.")
+        assert version == before[part], (
+            f"This build changes Google's rollback version from {before[part]} to {version}. Don't send it over the air: "
+            "a phone could lose one of its slots for good. If it's higher, update both slots by cable first. If it's "
+            "lower, don't install it by cable either.")
     kept = [new, *listed][:KEEP]
     log.info("uploading %s", path.name)
     store.put(path, key(new), "application/zip")
