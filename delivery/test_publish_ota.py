@@ -1,6 +1,9 @@
 """publish_ota.py's contract: what phones read, in which order it goes up, and what it refuses.
 Run: python3 -m unittest discover -s delivery"""
+import bz2
 import json
+import lzma
+import struct
 import tempfile
 import unittest
 import zipfile
@@ -9,6 +12,7 @@ from pathlib import Path
 import publish_ota
 
 BASE = 1798793216
+ROLLBACK = dict.fromkeys(publish_ota.BOOT_PARTS, 3)
 
 
 class FakeBucket:
@@ -33,11 +37,34 @@ class FakeBucket:
         self.changes.append(("delete", key))
 
 
-def ota_zip(folder: Path, timestamp: int, device: str = "shiba", kind: str = "UNOFFICIAL") -> Path:
+def field(number: int, value: int | bytes) -> bytes:
+    """One protobuf field, a number or bytes, as update_engine's manifest holds them."""
+    def varint(n: int) -> bytes:
+        return bytes([n & 127 | 128]) + varint(n >> 7) if n > 127 else bytes([n])
+    return varint(number << 3) + varint(value) if isinstance(value, int) else varint(number << 3 | 2) + varint(len(value)) + value
+
+
+def payload(rollback: dict[str, int]) -> bytes:
+    """An A/B payload whose Google boot parts carry these rollback versions, in each of the packings the builder uses."""
+    packings = [(0, bytes), (1, bz2.compress), (8, lzma.compress)]
+    manifest, data = field(3, 4096), b""
+    for i, (partition, version) in enumerate(rollback.items()):
+        kind, pack = packings[i % 3]
+        header = struct.pack("<4s4I", publish_ota.BOOT_PARTS[partition], 2, version, 4096, 0x210)
+        blob = pack(bytes(0x400) + header.ljust(0xC00, b"\0"))
+        operation = field(1, kind) + field(2, len(data)) + field(3, len(blob))
+        manifest += field(13, field(1, partition.encode()) + field(8, operation))
+        data += blob
+    signature = bytes(267)
+    return b"CrAU" + struct.pack(">QQI", 2, len(manifest), len(signature)) + manifest + signature + data
+
+
+def ota_zip(folder: Path, timestamp: int, device: str = "shiba", kind: str = "UNOFFICIAL",
+            rollback: dict[str, int] = ROLLBACK) -> Path:
     """An OTA zip shaped like the builder's: the metadata the Updater needs and an A/B payload at its offset."""
     path = folder / f"lineage-24.0-20270101-{kind}-shiba.zip"
     with zipfile.ZipFile(path, "w", zipfile.ZIP_STORED) as z:
-        z.writestr("payload.bin", b"CrAU" + bytes(100))
+        z.writestr("payload.bin", payload(rollback))
     offset = zipfile.ZipFile(path).getinfo("payload.bin").header_offset + 30 + len("payload.bin")
     metadata = (f"ota-property-files=payload_metadata.bin:{offset}:24,payload.bin:{offset}:104      \nota-type=AB\n"
                 f"post-sdk-level=37\npost-security-patch-level=2026-12-01\npost-timestamp={timestamp}\npre-device={device}\n")
@@ -49,14 +76,14 @@ def ota_zip(folder: Path, timestamp: int, device: str = "shiba", kind: str = "UN
 def listed(timestamp: int) -> dict:
     name = "lineage-24.0-20270101-UNOFFICIAL-shiba.zip"
     return {"datetime": timestamp, "type": "UNOFFICIAL", "version": "24.0",
-            "files": [{"url": f"https://ota.otium.run/files/shiba/{timestamp}/{name}", "filename": name}]}
+            "files": [{"url": f"https://ota.otium.run/files/shiba/{timestamp}/{name}", "filename": name}], "rollback": ROLLBACK}
 
 
 class PublishTest(unittest.TestCase):
     def setUp(self) -> None:
         self.folder = Path(tempfile.mkdtemp())
         self.list_key = "api/v2/devices/shiba/builds"
-        for sub in ("device", "older", "type"):
+        for sub in ("device", "older", "type", "raised", "first", "missing"):
             (self.folder / sub).mkdir()
 
     def test_the_zip_goes_up_before_the_list_and_old_zips_go_once_the_list_no_longer_names_them(self) -> None:
@@ -91,6 +118,7 @@ class PublishTest(unittest.TestCase):
         self.assertEqual(file["url"], f"https://ota.otium.run/files/shiba/{BASE}/{path.name}")
         self.assertEqual(bucket.files[file["url"].removeprefix("https://ota.otium.run/")], path.read_bytes())
         self.assertEqual(file["size"], path.stat().st_size)
+        self.assertEqual(build["rollback"], ROLLBACK)
         offset = int(file["ota_property_files"].split(":")[1])
         self.assertEqual(path.read_bytes()[offset:offset + 4], b"CrAU")
 
@@ -105,6 +133,22 @@ class PublishTest(unittest.TestCase):
 
                 # Act, Assert
                 with self.assertRaises(AssertionError):
+                    publish_ota.publish(path, bucket)
+                self.assertEqual(bucket.changes, [])
+
+    def test_a_build_that_could_leave_a_phone_one_slot_is_refused_before_anything_goes_up(self) -> None:
+        last = listed(BASE - 100) | {"rollback": dict.fromkeys(ROLLBACK, 4)}
+        cases = {"higher than the build before": ([last], ROLLBACK | {"gsa": 5}, "from 4 to 5"),
+                 "higher than phones start with": ([], ROLLBACK | {"bl1": 4}, "from 3 to 4"),
+                 "a part whose version can't be read": ([last], {k: v for k, v in ROLLBACK.items() if k != "tzsw"}, "tzsw")}
+        for (case, (before, rollback, words)), sub in zip(cases.items(), ("raised", "first", "missing")):
+            with self.subTest(case):
+                # Arrange
+                bucket = FakeBucket({self.list_key: json.dumps(before).encode()})
+                path = ota_zip(self.folder / sub, BASE, rollback=rollback)
+
+                # Act, Assert
+                with self.assertRaisesRegex(AssertionError, words):
                     publish_ota.publish(path, bucket)
                 self.assertEqual(bucket.changes, [])
 

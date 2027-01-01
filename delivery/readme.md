@@ -42,9 +42,9 @@ Only a build that passed its tests goes out, one at a time and to every phone at
 
 The list is what Lineage 24's Updater parses (`NetworkUpdate.kt`). It drops a build, with no word to the user, when
 `files[].filename` is missing (the whole list fails), when `os_sdk_level` is missing (it counts as 0), or when `type`
-isn't the phone's `ro.lineage.releasetype`. `datetime` is the build's `ro.build.date.utc`. The Updater asks for the
-list without following redirects and gives up after 10 s; it resumes a zip with `Range: bytes=N-`, and an A/B phone
-streams it with the ranges in `ota_property_files`.
+isn't the phone's `ro.lineage.releasetype`. It skips fields it doesn't know, like our `rollback`. `datetime` is the
+build's `ro.build.date.utc`. The Updater asks for the list without following redirects and gives up after 10 s; it
+resumes a zip with `Range: bytes=N-`, and an A/B phone streams it with the ranges in `ota_property_files`.
 
 ```mermaid
 sequenceDiagram
@@ -53,6 +53,7 @@ sequenceDiagram
     participant phone
     publish_ota ->> s3: the current list
     publish_ota ->> publish_ota: refuse a zip of another device, type, or not newer than the list
+    publish_ota ->> publish_ota: refuse a zip that raises Google's rollback version, or doesn't show it
     publish_ota ->> s3: the zip
     publish_ota ->> s3: the list: the new build and the one before
     publish_ota ->> s3: delete the zips the list no longer names
@@ -60,6 +61,11 @@ sequenceDiagram
 ```
 
 > the one before stays listed: the Updater deletes a half-done download of any build the list stops naming
+
+Google's boot parts carry a rollback version. A phone that starts a higher one takes it over into its fuses and never
+starts a lower one again, and an update only writes the slot that isn't running, so the other slot would be dead.
+`rollback` in the list holds the version of each part, and the next build is compared with it; a device's first build
+is compared with `FIRST_ROLLBACK`.
 
 ## Run
 

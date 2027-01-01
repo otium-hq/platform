@@ -4,18 +4,22 @@
 Run by hand on the tower, for a build that passed its tests (readme.md). Uploads the zip, then the device's builds
 list naming it and the build before it, then deletes the zips the list no longer names, so a phone never reads a
 list whose zip isn't there yet. Refuses a zip that no phone would take: built for another device than its name says,
-not newer than the newest listed, or of another release type than our phones'.
+not newer than the newest listed, or of another release type than our phones'. And one that raises Google's rollback
+version, or doesn't show it: a phone that starts it could never start its other slot again.
 """
+import bz2
 import hashlib
 import json
 import logging
+import lzma
 import re
+import struct
 import subprocess
 import sys
 import tempfile
 import zipfile
 from pathlib import Path
-from typing import Protocol
+from typing import Iterator, Protocol
 
 HOST = "ota.otium.run"
 BUCKET = "otium-ota"
@@ -26,6 +30,13 @@ RELEASE_TYPE = "UNOFFICIAL"
 # How the builder names a zip; the Updater's version and type come from here, as on Lineage's own server
 NAME = re.compile(r"lineage-(?P<version>[0-9.]+)-[0-9]{8}-(?P<type>[A-Za-z]+)-(?P<device>[A-Za-z0-9_]+)\.zip")
 METADATA = "META-INF/com/android/metadata"
+# Google's boot parts that carry a rollback version, by partition, and the magic each one's header starts with
+BOOT_PARTS = {"bl1": b"APBL", "pbl": b"EPBL", "bl2": b"BL2\0", "abl": b"ABL\0", "bl31": b"BL31", "gsa_bl1": b"GSA1",
+              "gsa": b"GSAF", "ldfw": b"LDFW", "tzsw": b"TZSW"}
+# The rollback version phones have before their first build from here. shiba: Google's own since May 2025
+FIRST_ROLLBACK = {"shiba": 3}
+# How update_engine packs an operation's data, by its type. Reason: the builder takes the smallest for each one
+UNPACK = {0: bytes, 1: bz2.decompress, 8: lzma.decompress}
 
 log = logging.getLogger("publish_ota")
 
@@ -68,6 +79,52 @@ def sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+def varint(data: bytes, at: int) -> tuple[int, int]:
+    """The protobuf number at this place, and the place after it."""
+    value = shift = 0
+    while True:
+        byte = data[at]
+        value |= (byte & 127) << shift
+        at, shift = at + 1, shift + 7
+        if byte < 128:
+            return value, at
+
+
+def fields(message: bytes) -> Iterator[tuple[int, int | bytes]]:
+    """Number and value of each field in a protobuf message, as far as update_engine's manifest uses them."""
+    at = 0
+    while at < len(message):
+        tag, at = varint(message, at)
+        value, at = varint(message, at)
+        assert tag & 7 in (0, 2), f"the payload's manifest has a field of type {tag & 7}"
+        if tag & 7 == 2:
+            value, at = message[at:at + value], at + value
+        yield tag >> 3, value
+
+
+def rollback(path: Path) -> dict[str, int]:
+    """The rollback version in each of Google's boot parts. A phone's fuses take it over and then refuse older parts."""
+    versions = {}
+    with zipfile.ZipFile(path) as z, z.open("payload.bin") as payload:
+        # update_engine's payload: magic, version, the sizes of manifest and signature, those two, then the data
+        _, _, manifest_size, signature_size = struct.unpack(">4sQQI", payload.read(24))
+        for number, partition in fields(payload.read(manifest_size)):
+            # 13: a partition, with its name in 1 and its operations in 8
+            name = dict(fields(partition)).get(1, b"").decode() if number == 13 else ""
+            if name not in BOOT_PARTS:
+                continue
+            # Reason: a partition's first operation writes its start, and the header sits 0x400 behind that
+            first = dict(fields(next(value for n, value in fields(partition) if n == 8)))
+            payload.seek(24 + manifest_size + signature_size + first[2])
+            start = UNPACK[first[1]](payload.read(first[3]))
+            magic, layout, version = struct.unpack_from("<4s2I", start, 0x400)
+            if (magic, layout) == (BOOT_PARTS[name], 2):
+                versions[name] = version
+    missing = sorted(BOOT_PARTS.keys() - versions.keys())
+    assert not missing, f"{path.name} doesn't show the rollback version of {missing}, so nobody knows if it's safe"
+    return versions
+
+
 def build(path: Path) -> dict:
     """The zip as an entry of the builds list, in the shape Lineage 24's Updater parses (NetworkUpdate.kt)."""
     name = NAME.fullmatch(path.name)
@@ -94,7 +151,9 @@ def build(path: Path) -> dict:
     # Reason: with these ranges an A/B phone streams the update instead of storing the zip first
     if "ota-property-files" in meta:
         file["ota_property_files"] = meta["ota-property-files"]
-    return {"datetime": timestamp, "type": name["type"], "version": name["version"], "files": [file]}
+    # Reason: rollback is ours, for the next build to compare with; the Updater skips fields it doesn't know
+    return {"datetime": timestamp, "type": name["type"], "version": name["version"], "files": [file],
+            "rollback": rollback(path)}
 
 
 def key(entry: dict) -> str:
@@ -109,6 +168,11 @@ def publish(path: Path, store: Store) -> list[dict]:
     listed = sorted(json.loads(store.read(list_key) or b"[]"), key=lambda b: b["datetime"], reverse=True)
     # Reason: phones only take a build newer than theirs, so an older one would sit in the list unused
     assert not listed or new["datetime"] > listed[0]["datetime"], f"{path.name} isn't newer than {key(listed[0])}"
+    before = listed[0]["rollback"] if listed else dict.fromkeys(BOOT_PARTS, FIRST_ROLLBACK[device])
+    for part, version in new["rollback"].items():
+        assert version <= before[part], (
+            f"This build raises Google's rollback version from {before[part]} to {version}. Phones could then start "
+            "from one slot only. Update both slots by cable first.")
     kept = [new, *listed][:KEEP]
     log.info("uploading %s", path.name)
     store.put(path, key(new), "application/zip")
