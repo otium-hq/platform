@@ -92,6 +92,8 @@ Disko erases both NVMe drives.
    - Reissued: `/etc/wireguard/wg0.key`, a new key whose public half Hoppy's end of wg0 gets, and for each runner
      in cfg.nix `/etc/gitlab-runner/<name>.env` (0600) with `CI_SERVER_URL=https://gitlab.com` and a new
      `CI_SERVER_TOKEN=glrt-…` from GitLab.
+   - Reissued: `/etc/ota.env` (0600), with a new key of the IAM user `otium-ota-publisher` as `AWS_ACCESS_KEY_ID` and
+     `AWS_SECRET_ACCESS_KEY` (`aws iam create-access-key --user-name otium-ota-publisher`), for `delivery/publish_ota.py`.
 
    Then root's password, hashed here so it never shows on a command line:
    ```sh

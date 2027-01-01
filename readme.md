@@ -24,10 +24,10 @@ flowchart TD
     gitlab_runner -- APKs into the inbox --> fdroid_publish
     gitlab_runner -- signed releases --> update_server
     fdroid_publish -- the signed repo --> delivery
-    update_server -- ota.otium.run --> caddy
+    update_server -- OTA zips and builds lists --> delivery
+    update_server -- homecloud releases --> caddy
 
-    delivery -- fdroid.otium.run --> phones
-    caddy -- https --> phones
+    delivery -- fdroid.otium.run, ota.otium.run --> phones
     caddy -- https --> home_servers
 ```
 
